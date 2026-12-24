@@ -20,14 +20,15 @@ async function readFile(name, onbytes) {
 
 export class PoseCamera {
   constructor(video) { this.video = video; this.landmarker = null; this.points = null; this.lastRun = 0; this.lastFrame = -1; }
+  get time() { return this.lastRun; }                              // когда снят последний кадр, мс
   get width() { return this.video.videoWidth; }
   get height() { return this.video.videoHeight; }
 
-  // onprogress получает долю от 0 до 1, пока скачивается модель
-  async start(onprogress = () => {}) {
+  // onprogress получает долю от 0 до 1, пока скачивается модель. facing: "user" камера у экрана, "environment" сзади телефона
+  async start(onprogress = () => {}, facing = "user") {
     this.points = null;
     if (!navigator.mediaDevices) throw Object.assign(new Error("нет камеры"), { name: "NotFoundError" });
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: facing }, audio: false });
     this.stop(); this.stream = stream;
     this.video.srcObject = stream;
     await this.video.play();

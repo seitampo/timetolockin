@@ -26,7 +26,7 @@ async function single(page, output) {
       return `<style>\n${fs.readFileSync(file, "utf8").replace(/url\("(.+?)"\)/g, (__, url) => `url("${inline(path.join(path.dirname(file), url))}")`)}</style>`;
     })
     .replace(/(<link rel="icon" href=")(.+?)"/, (_, start, href) => `${start}${inline(path.join(folder, href))}"`)
-    .replace("connect-src 'self' blob: data:", "connect-src blob: data:");                      // этому файлу сеть не нужна совсем
+    .replace("connect-src 'self' blob: data:", "connect-src blob: data:");                      // этому файлу свои адреса не нужны, остаётся только связь с телефоном
   fs.mkdirSync(dist, { recursive: true });
   fs.writeFileSync(path.join(dist, output), html);
   console.log(`dist/${output}: ${(html.length / 1e6).toFixed(1)} МБ`);

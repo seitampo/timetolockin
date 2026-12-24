@@ -6,6 +6,7 @@ export class PracticeBody {
   constructor() { this.width = 640; this.height = 480; this.p = 0; this.slip = 0; this.pressed = false; this.mistake = false; this.lastRun = 0; this.points = null; }
   async start() { this.p = 0; this.pressed = this.mistake = false; }
   stop() { this.points = null; }
+  get time() { return this.lastRun; }
   get lost() { return false; }
   use(exercise, side) { this.exercise = exercise; this.side = side; this.p = 0; }
 

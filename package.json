@@ -9,6 +9,13 @@
     "test": "node --test",
     "build": "node tools/build.mjs"
   },
-  "engines": { "node": ">=22" },
-  "devDependencies": { "esbuild": "^0.28.2" }
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "selfsigned": "^5.5.0"
+  }
 }

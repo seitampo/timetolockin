@@ -1,0 +1,45 @@
+// Связь с телефоном: кадр доходит без потерь, неровная сеть и пропавший телефон не ломают счёт
+import test from "node:test";
+import assert from "node:assert";
+globalThis.location = { hostname: "example.com" };                 // link.js смотрит на адрес страницы
+const { packFrame, unpackFrame } = await import("../site/js/link.js");
+const { PhoneCamera } = await import("../site/js/phone-camera.js");
+const { mannequinPoints } = await import("../site/js/mannequin.js");
+const { Coach } = await import("../site/js/coach.js");
+const { CONFIG } = await import("../site/js/config.js");
+const { EXERCISES } = await import("../site/js/exercises.js");
+
+const points = mannequinPoints("squat", 0.5, "right"), camera = () => new PhoneCamera({});
+
+test("кадр упаковывается и распаковывается, весит меньше килобайта", () => {
+  const packet = JSON.parse(JSON.stringify(packFrame(1234.6, points, 640, 480))), frame = unpackFrame(packet);
+  assert.ok(JSON.stringify(packet).length < 1500); assert.equal(frame.time, 1235); assert.equal(frame.points.length, 33);
+  frame.points.forEach((q, i) => assert.ok(Math.abs(q.x - points[i].x) < 1e-4 && Math.abs(q.y - points[i].y) < 1e-4));
+  assert.equal(unpackFrame(packFrame(5, null, 640, 480)).points, null);
+});
+test("чужое сообщение не ломает экран", () => {
+  for (const bad of [null, 5, "x", {}, { t: 1, w: 0, h: 0, p: null }, { t: 1, w: 640, h: 480, p: [1, 2] }, { t: 1, w: 640, h: 480, p: Array(99).fill("a") }]) assert.equal(unpackFrame(bad), null);
+});
+test("опоздавший кадр выбрасывается, время идёт только вперёд", () => {
+  const c = camera(); c.receive(packFrame(100, points, 640, 480), 5000); assert.ok(c.detect(5001)); const first = c.time;
+  c.receive(packFrame(180, points, 640, 480), 5080); c.receive(packFrame(140, points, 640, 480), 5090);
+  assert.ok(c.detect(5095)); assert.equal(Math.round(c.time - first), 80); assert.equal(c.detect(5096), false);
+});
+test("телефон замолчал: точек нет; вернулся после перезагрузки: снова видно", () => {
+  const c = camera(); c.receive(packFrame(90000, points, 640, 480), 1000); c.detect(1001); assert.ok(c.points);
+  assert.ok(c.detect(1900)); assert.equal(c.points, null);
+  c.receive(packFrame(10, points, 640, 480), 6000); assert.ok(c.detect(6001)); assert.ok(c.points); assert.ok(c.time > 1900);
+});
+test("три повтора по неровной сети засчитаны", () => {
+  const c = camera(), coach = new Coach(EXERCISES.seated, { reps: 3, hold: 1, leg: "right" }, CONFIG);
+  const steps = [[2, 0], [1, 1], [1, 1], [1, 0], [0.6, 0], ...Array(3).fill([[1, 1], [1.4, 1], [1, 0], [0.6, 0]]).flat()], sent = [];
+  let p = 0, t = 0;
+  for (const [seconds, to] of steps) { const from = p, n = Math.round(seconds * 25); for (let i = 1; i <= n; i += 1) { p = from + ((to - from) * i) / n; t += 40; sent.push([t, p]); } }
+  let arrival = 0;
+  const queue = sent.map(([time, q], i) => { arrival = Math.max(arrival, time + 20 + (i % 40 === 0 ? 250 : (i * 37) % 60)); return { time, q, at: arrival }; });   // дрожание до 60 мс и редкие заторы
+  for (let now = 0; queue.length || now < t; now += 16) {
+    while (queue.length && queue[0].at <= now) { const f = queue.shift(); c.receive(packFrame(f.time + 777000, mannequinPoints("seated", f.q, "right"), 640, 480), now); }
+    if (c.detect(now)) coach.update(c.time / 1000, c.points, c.width, c.height);
+  }
+  assert.equal(coach.reps.length, 3); assert.equal(coach.failedCount, 0); assert.equal(coach.misses, 0);
+});

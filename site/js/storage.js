@@ -17,7 +17,7 @@ export const Dates = {
 
 export const Store = {
   key: "vzlet-app-1",
-  data: { players: [], current: null, muted: false },
+  data: { players: [], current: null, muted: false, phone: false },
   broken: false,
 
   load() {
@@ -32,7 +32,7 @@ export const Store = {
     return player;
   },
   replace(data) {
-    this.data = { ...data, current: data.players.some((p) => p.id === data.current) ? data.current : data.players[0].id, muted: Boolean(data.muted) }; this.save();
+    this.data = { ...data, current: data.players.some((p) => p.id === data.current) ? data.current : data.players[0].id, muted: Boolean(data.muted), phone: Boolean(data.phone) }; this.save();
   },
   removePlayer(id) {
     this.data.players = this.data.players.filter((p) => p.id !== id);

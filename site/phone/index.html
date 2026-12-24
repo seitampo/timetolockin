@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Видео остаётся на телефоне. 0.peerjs.com только помогает найти большой экран -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com; form-action 'none'">
+<title>Взлёт: телефон снимает</title>
+<meta name="theme-color" content="#111736">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<main id="welcome">
+  <h1>Телефон будет камерой</h1>
+  <p>Он найдёт твоё тело на картинке и передаст на большой экран только точки. Видео останется здесь и не сохранится.</p>
+  <label id="codeBox" for="code">Код с большого экрана<input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"></label>
+  <button type="button" id="open" class="primary">Включить камеру</button>
+  <div class="loading" id="bar" hidden><i></i></div>
+  <p id="status" role="status"></p>
+</main>
+<section id="shoot" hidden>
+  <canvas id="view" role="img" aria-label="Что видит камера телефона"></canvas>
+  <p id="link" role="status"></p>
+  <div id="buttons"><button type="button" id="flip">Другая камера</button><button type="button" id="stop">Закончить</button></div>
+</section>
+<script type="module" src="phone.js"></script>
+</body>
+</html>

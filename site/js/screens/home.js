@@ -27,6 +27,7 @@ export function openHome() {
       el("div", {}, heading(title), el("p", {}, lead)),
       el("div", {}, weekStrip(player, today), el("p", {}, days ? `${plural(days, "день", "дня", "дней")} подряд` : "Серия начнётся сегодня", el("br"), `Уровень ${level.level}: ${place.toLowerCase()}${level.to === null ? "" : `, ещё ${level.to - points} до ${level.level + 1}`}`)),
       items.length ? el("div", { class: "modes" }, choice("Как заниматься", [["game", "С игрой"], ["show", "Просто показ"]], mode.view, (view) => { mode.view = view; }),
+        choice("Чем снимать", [["laptop", "Камера ноутбука"], ["phone", "Телефон"]], Store.data.phone ? "phone" : "laptop", (key) => { Store.data.phone = key === "phone"; Store.save(); }),
         button("Попробовать без камеры", () => go.workout({ practice: true, view: mode.view, pain: null }), "link")) : null,
       items.length ? button(done || resting ? "Ещё раз" : "Начать", () => go.pain({ view: mode.view }), "primary") : button("Открыть программу", go.program, "primary")));
 }

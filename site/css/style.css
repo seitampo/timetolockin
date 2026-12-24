@@ -60,6 +60,11 @@ table { border-collapse: collapse; width: 100%; } th, td { text-align: left; pad
 .switch { display: flex; align-items: center; gap: 12px; font: 800 32px/1 var(--display); cursor: pointer; } .switch input { width: 24px; height: 24px; accent-color: var(--ink); } .program p { margin: 8px 0 14px; }
 .stepper { display: inline-flex; align-items: center; gap: 10px; margin: 0 30px 8px 0; } .stepper button { width: 44px; padding: 0; font-size: 22px; background: #fff; } .stepper output { min-width: 34px; text-align: center; font: 800 32px/1 var(--display); }
 
+/* Подключение телефона */
+.connect { min-height: 100vh; } .connect .picture { place-items: center; padding: 24px; color: #fff; } .connect .picture canvas.qr { width: min(80%, 72vh); height: auto; min-height: 0; border-radius: 18px; image-rendering: pixelated; }
+.steps { counter-reset: s; margin: 18px 0 24px; } .steps li { counter-increment: s; display: grid; grid-template-columns: 52px 1fr; align-items: center; font-size: 21px; padding: 10px 0; } .steps li::before { content: counter(s); font: 900 44px/1 var(--display); }
+.code { font: 900 34px/1 var(--display); letter-spacing: 2px; vertical-align: -4px; }
+
 /* Прогресс */
 .finding { background: var(--field); color: var(--on); display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: center; padding: 26px var(--side); } .finding h1 { margin-bottom: 14px; } .finding svg { width: 100%; max-height: 340px; } .finding .link { margin-bottom: 10px; }
 .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px 30px; margin: 34px 0 8px; } .numbers b { display: block; font: 900 64px/.9 var(--display); } .numbers span { color: var(--muted); }

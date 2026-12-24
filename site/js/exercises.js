@@ -11,7 +11,7 @@
 
 export const EXERCISES = {
   seated: {
-    id: "seated", name: "Разгибание сидя", short: "Сидя", game: "Полёт", unit: "Разгибание колена",
+    id: "seated", name: "Разгибание сидя", game: "Полёт", unit: "Разгибание колена",
     lying: false, oneLeg: true, minRange: 25, cap: 200,
     measure: (a) => 180 - a.knee,
     ready: (a) => a.knee > 40 && Math.abs(a.thigh) < 40 && Math.abs(a.trunk) < 35,
@@ -25,7 +25,7 @@ export const EXERCISES = {
     },
   },
   raise: {
-    id: "raise", name: "Подъём прямой ноги", short: "Лёжа", game: "Мост", unit: "Высота подъёма ноги",
+    id: "raise", name: "Подъём прямой ноги", game: "Мост", unit: "Высота подъёма ноги",
     lying: true, oneLeg: true, minRange: 15, cap: 45,
     measure: (a) => a.leg,
     ready: (a) => Math.abs(a.trunk) > 60 && a.leg < 20 && a.knee < 35,
@@ -39,7 +39,7 @@ export const EXERCISES = {
     },
   },
   squat: {
-    id: "squat", name: "Приседание", short: "Стоя", game: "Прыжок", unit: "Глубина приседа",
+    id: "squat", name: "Приседание", game: "Прыжок", unit: "Глубина приседа",
     lying: false, oneLeg: false, minRange: 25, cap: 75,
     measure: (a) => a.knee,
     ready: (a) => a.knee < 32 && Math.abs(a.trunk) < 30 && a.thigh < -45,

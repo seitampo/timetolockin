@@ -1,0 +1,63 @@
+// Страница для телефона: снимает, находит 33 точки тела и передаёт их на большой экран.
+import { CAMERA_ERRORS, PoseCamera } from "../js/camera.js";
+import { CONFIG } from "../js/config.js";
+import { PhoneLink, packFrame } from "../js/link.js";
+
+const $ = (id) => document.getElementById(id);
+const camera = new PoseCamera($("video")), view = $("view"), ctx = view.getContext("2d");
+const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [27, 29], [29, 31], [24, 26], [26, 28], [28, 30], [30, 32]];
+const codeFromLink = () => (/^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : "");
+let facing = "environment", link = null, awake = null, shooting = false;
+
+const status = (text) => { $("status").textContent = text; };
+function showCode() { $("code").value = codeFromLink(); $("codeBox").hidden = Boolean(codeFromLink()); }
+
+async function open() {
+  const code = $("code").value.trim();
+  if (!/^\d{6}$/.test(code)) { status("Введи шесть цифр с большого экрана"); $("code").focus(); return; }
+  $("open").disabled = true; $("bar").hidden = false; status("Загружаю модель, в первый раз это 23 МБ");
+  try { await camera.start((share) => { $("bar").firstElementChild.style.width = `${share * 100}%`; }, facing); }
+  catch (error) { camera.stop(); status(CAMERA_ERRORS[error.name] || `Камера не запустилась: ${error.message || error}`); return; }
+  finally { $("open").disabled = false; $("bar").hidden = true; }
+  status(""); shooting = true; $("welcome").hidden = true; $("shoot").hidden = false;
+  link = new PhoneLink(code, showLink); showLink(link.ready); keepAwake();
+}
+
+function showLink(ready) {
+  $("link").className = ready ? "ok" : "";
+  $("link").textContent = ready ? "Экран на связи. Поставь телефон, чтобы видно было всё тело" : "Ищу большой экран. Проверь интернет и что на нём открыт код";
+}
+
+function close() {
+  shooting = false; link.close(); camera.stop(); if (awake) awake.release().catch(() => {}); awake = null;
+  $("shoot").hidden = true; $("welcome").hidden = false; $("codeBox").hidden = false;
+}
+
+// Не даём экрану телефона погаснуть, иначе камера выключится
+async function keepAwake() { try { awake = await navigator.wakeLock.request("screen"); } catch { awake = null; } }
+document.addEventListener("visibilitychange", () => { if (shooting && document.visibilityState === "visible") { keepAwake(); if (camera.lost) camera.start(undefined, facing).catch(close); } });
+
+function draw() {
+  const w = camera.width, h = camera.height;
+  if (!w) return;
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  ctx.drawImage(camera.video, 0, 0, w, h);
+  if (!camera.points) return;
+  ctx.strokeStyle = "#5dffb0"; ctx.lineWidth = w / 90; ctx.lineCap = "round"; ctx.beginPath();
+  for (const [a, b] of BONES) { ctx.moveTo(camera.points[a].x * w, camera.points[a].y * h); ctx.lineTo(camera.points[b].x * w, camera.points[b].y * h); }
+  ctx.stroke();
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (shooting && camera.detect(now, CONFIG.detect.maxFps)) { link.send(packFrame(now, camera.points, camera.width, camera.height)); draw(); }
+}
+
+$("open").onclick = open; $("stop").onclick = close;
+$("flip").onclick = async () => {
+  $("flip").disabled = true; facing = facing === "user" ? "environment" : "user";
+  try { await camera.start(undefined, facing); } catch { close(); status("Эта камера не включилась, попробуй ещё раз"); }
+  $("flip").disabled = false;
+};
+addEventListener("hashchange", showCode);
+showCode(); requestAnimationFrame(frame);

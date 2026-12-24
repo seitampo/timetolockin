@@ -19,7 +19,7 @@ export function openPain({ view, only = null }) {
     const light = pain >= CONFIG.pain.light, items = todayPlan(Store.player, pain).filter((i) => !only || i.exercise === only);
     if (pain >= CONFIG.pain.stop) answer.replaceChildren(el("p", { class: "lead" }, "Сегодня лучше отдохнуть. Серия не сгорит. Если боль не проходит несколько дней, колено опухло или на ногу трудно наступить, покажи его врачу."), restToday());
     else if (!items.length) answer.replaceChildren(el("p", { class: "lead" }, "Приседания сегодня лучше пропустить: колену уже больно."), restToday());
-    else answer.replaceChildren(el("p", { class: "lead" }, light ? "Тогда сегодня легче: половина повторов и без приседаний." : "Хорошо, занимаемся как обычно."), button("Включить камеру", () => go.workout({ practice: false, view, pain, only }), "primary"));
+    else answer.replaceChildren(el("p", { class: "lead" }, light ? "Тогда сегодня легче: половина повторов и без приседаний." : "Хорошо, занимаемся как обычно."), button(Store.data.phone ? "Подключить телефон" : "Включить камеру", () => go.workout({ practice: false, view, pain, only }), "primary"));
   };
   page("Как колено сейчас?", { back: go.home }, painScale("Боль от 0 до 10", pick), answer);
 }

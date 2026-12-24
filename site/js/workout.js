@@ -3,6 +3,7 @@ import { CONFIG } from "./config.js";
 import { EXERCISES } from "./exercises.js";
 import { Coach } from "./coach.js";
 import { CAMERA_ERRORS, PoseCamera } from "./camera.js";
+import { PhoneCamera } from "./phone-camera.js";
 import { PracticeBody } from "./practice.js";
 import { GAMES, ShowView } from "./games/index.js";
 import { KneeModel } from "./knee-model.js";
@@ -10,35 +11,40 @@ import { Sound } from "./voice.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedDays } from "./storage.js";
 import { $, EMBEDDED, LEG, button, el, go, heading, page, show } from "./dom.js";
 import { drawFigure, figure, fit } from "./live.js";
+import { openConnect } from "./screens/connect.js";
 import { openResult } from "./screens/session.js";
 
 export const Workout = { active: null };
 export const Practice = new PracticeBody();
-const Camera = new PoseCamera($("video"));
+const Camera = new PoseCamera($("video")), Phone = new PhoneCamera();
 
 const PROBLEMS = {
   nobody: ["Не вижу тебя", "Встань или сядь так, чтобы попасть в кадр целиком"],
   edge: ["Не помещаешься в кадр", "Отодвинь ноутбук, чтобы были видны плечи и стопы"],
   dim: ["Плохо вижу ногу", "Добавь света и убери то, что её закрывает"],
   front: ["Повернись боком", "Камера должна видеть тебя сбоку"],
+  silent: ["Нет связи с телефоном", "Проверь, что его экран не погас и страница открыта"],
   otherLeg: ["Развернись", "К камере нужна другая нога"],
 };
 
 export async function startWorkout({ practice, view, pain, only = null }) {
-  const player = Store.player, source = practice ? Practice : Camera, now = new Date();
+  const player = Store.player, phone = !practice && Store.data.phone, source = practice ? Practice : phone ? Phone : Camera, now = new Date();
   const work = Workout.active = {
     practice, view, source, plan: todayPlan(player, pain).filter((i) => !only || i.exercise === only), index: 0, coach: null, scene: null, stage: "loading", cue: null, endAt: null,
     session: { day: Dates.key(now), time: now.toTimeString().slice(0, 5), view, painBefore: pain, painAfter: null, stopped: false, points: 0, items: [] },
   };
   Sound.muted = Store.data.muted; Sound.unlock();
   const bar = el("i");
-  if (!practice) page("Включаю камеру", { back: stopQuietly }, el("p", { class: "lead" }, "Разреши доступ, если браузер спросит. Поставь ноутбук на стол или стул в двух-трёх шагах от себя."), el("div", { class: "loading" }, bar), el("p", { class: "small" }, "В первый раз скачивается модель, которая находит тело на картинке, около 23 МБ. Видео не записывается."));
+  const linked = phone && !Phone.silent();                                              // телефон уже на связи с прошлого раза
+  if (phone && !linked) { const ready = openConnect(Phone.link, stopQuietly); Phone.link.open().then(() => { if (Workout.active === work) ready(); }, () => {}); }
+  else if (!practice && !phone) page("Включаю камеру", { back: stopQuietly }, el("p", { class: "lead" }, "Разреши доступ, если браузер спросит. Поставь ноутбук на стол или стул в двух-трёх шагах от себя."), el("div", { class: "loading" }, bar), el("p", { class: "small" }, "В первый раз скачивается модель, которая находит тело на картинке, около 23 МБ. Видео не записывается."));
   try { await source.start((share) => { bar.style.width = `${share * 100}%`; }); }
   catch (error) {
     if (Workout.active !== work) return;
     source.stop(); Workout.active = null;
-    page("Камера не включилась", { back: go.home }, el("p", { class: "lead" }, EMBEDDED ? "В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome." : CAMERA_ERRORS[error.name] || `Что-то пошло не так: ${error.message || error}`),
-      el("div", { class: "row" }, EMBEDDED ? null : button("Попробовать ещё раз", () => startWorkout({ practice, view, pain, only }), "primary"), button("Посмотреть без камеры", () => startWorkout({ practice: true, view, pain: null, only }))));
+    page(phone ? "Телефон не подключился" : "Камера не включилась", { back: go.home }, el("p", { class: "lead" }, EMBEDDED ? "В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome." : phone ? "Не получилось связаться с телефоном. Для этого нужен интернет и на телефоне, и здесь." : CAMERA_ERRORS[error.name] || `Что-то пошло не так: ${error.message || error}`),
+      el("div", { class: "row" }, EMBEDDED ? null : button("Попробовать ещё раз", () => startWorkout({ practice, view, pain, only }), "primary"),
+        button(phone ? "Снимать ноутбуком" : "Снимать телефоном", () => { Store.data.phone = !phone; Store.save(); startWorkout({ practice, view, pain, only }); }), button("Посмотреть без камеры", () => startWorkout({ practice: true, view, pain: null, only }))));
     return;
   }
   if (Workout.active !== work) { if (!Workout.active) source.stop(); return; }         // нажали «Назад», пока грузилось
@@ -63,10 +69,10 @@ export function workoutFrame(dt, now) {
   const work = Workout.active;
   if (!work || work.stage === "loading") return;
   const { coach, source } = work;
-  if (source.lost) return finishWorkout(false, "Камера отключилась, поэтому занятие закончилось раньше. То, что уже сделано, сохранено.");
+  if (source.lost) return finishWorkout(false, source === Phone ? "Связь с телефоном пропала, поэтому занятие закончилось раньше. То, что уже сделано, сохранено." : "Камера отключилась, поэтому занятие закончилось раньше. То, что уже сделано, сохранено.");
   if (work.stage === "rest") { source.detect(now); restFrame(dt); return; }
   if (source.detect(now, CONFIG.detect.maxFps)) {
-    for (const event of coach.update(now / 1000, source.points, source.width, source.height)) { work.scene.onEvent(event); onCoachEvent(event); }
+    for (const event of coach.update(source.time / 1000, source.points, source.width, source.height)) { work.scene.onEvent(event); onCoachEvent(event); }
     drawPreview();
   }
   const area = fit($("scene"));
@@ -117,14 +123,15 @@ function failed({ key, late }, ex) {
 
 function updateHud(now) {
   const work = Workout.active, { coach } = work, ex = coach.exercise, getReady = preparing(coach);
+  const silent = work.source === Phone && Phone.silent();
   let title, note = "", tone = "";
   setText("reps", coach.repsDone, $("reps").firstChild); setText("reps", ` из ${coach.targetReps}`, $("reps").lastChild);
   setText("failed", coach.failedCount ? `Не засчитано с ошибкой: ${coach.failedCount}` : "");
   [...$("dots").children].forEach((dot, i) => { dot.className = i < coach.repsDone ? "done" : ""; });
 
   if (work.cue && work.cue.until < now) work.cue = null;
-  if (coach.phase !== "done" && coach.problem && (!getReady || coach.phase === "trial")) {
-    [title, note] = PROBLEMS[coach.problem]; tone = "warn";
+  if (coach.phase !== "done" && coach.problem && (!getReady || coach.phase === "trial" || silent)) {
+    [title, note] = PROBLEMS[silent ? "silent" : coach.problem]; tone = "warn";
     if (now - work.problemSaid > 8000) { work.problemSaid = now; Sound.say(title); }
   } else if (getReady) {
     title = coach.phase === "setup" ? ex.place : coach.phase === "still" ? "Замри на секунду" : ex.trial;
@@ -144,11 +151,11 @@ function setText(id, text, node = $(id)) { if (node.textContent !== String(text)
 
 // Картинка с камеры и нога поверх неё. Место ошибки подсвечено
 function drawPreview() {
-  const { source, coach, practice } = Workout.active, preview = $("preview"), ctx = preview.getContext("2d"), w = source.width, h = source.height;
+  const { source, coach } = Workout.active, preview = $("preview"), ctx = preview.getContext("2d"), w = source.width, h = source.height;
   if (!w) return;
   if (preview.width !== w || preview.height !== h) { preview.width = w; preview.height = h; }
   ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1);                                        // как в зеркале
-  if (practice) { ctx.fillStyle = "#111736"; ctx.fillRect(0, 0, w, h); } else ctx.drawImage(source.video, 0, 0, w, h);
+  if (source.video) ctx.drawImage(source.video, 0, 0, w, h); else { ctx.fillStyle = "#111736"; ctx.fillRect(0, 0, w, h); }   // видео с телефона сюда не приходит, рисуем только точки
   if (source.points && coach.joints) {
     const chain = ["shoulder", "hip", "knee", "ankle", "heel", "toe"], j = coach.joints, wrong = coach.liveError || coach.mistake, error = wrong && coach.exercise.errors[wrong], bad = error ? error.parts : [];
     ctx.lineCap = "round"; ctx.lineWidth = w / 60;
