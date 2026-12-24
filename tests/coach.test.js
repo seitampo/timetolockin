@@ -119,6 +119,13 @@ test("модель сомневается: повтор засчитан, но �
     .find(({ coach, events }) => coach.failedCount === 0 && events.some((e) => e.type === "advice" && e.late && e.key === "lean_forward"));
   assert.ok(found); assert.equal(found.coach.reps.length, 4);
 });
+test("пропал из кадра: модель берёт личный образец заново", () => {
+  let forgot = 0;
+  const model = { start: (id) => { const judge = KneeModel.start(id); return { look: (rep) => judge.look(rep), forget() { forgot += 1; judge.forget(); } }; } };
+  const run = (change) => play("squat", [...start, ...good, [3, 0], ...good, ...good], { reps: 9, model, change }).coach;
+  assert.equal(run().reps.length, 3); assert.equal(forgot, 0);
+  assert.equal(run((pts, t) => (t > 10 && t < 11.2 ? null : pts)).reps.length, 3); assert.ok(forgot > 0);
+});
 test("для сидя и лёжа модели пока нет, работают правила", () => {
   for (const id of ["seated", "raise"]) assert.equal(new Coach(EXERCISES[id], { reps: 3, hold: 1, leg: "right" }, CONFIG, KneeModel).judge, null);
 });

@@ -101,7 +101,9 @@ export class Coach {
     if (this.problem !== problem) events.push({ type: "problem", problem });
     this.problem = problem;
     this.window = []; this.errorTime = {}; this.liveError = null;
-    if (this.phase === "work") { this.step = "back"; this.attempt = null; this.holdTime = 0; this.away = true; }  // недоделанный повтор не ругаем, ждём, пока нога вернётся
+    if (this.phase === "work") { this.step = "back"; this.attempt = null; this.holdTime = 0; this.away = true;   // недоделанный повтор не ругаем, ждём, пока нога вернётся
+      if (this.judge) this.judge.forget();                                              // камеру могли сдвинуть: личный образец модели берём заново
+    }
     if (this.phase === "still") this.phase = "setup";
     if (this.badTime > 1) this.angles = null;
     return events;
