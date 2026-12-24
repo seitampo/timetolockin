@@ -1,0 +1,121 @@
+"""Читает все наборы и приводит их к одному виду.
+
+Повтор это словарь: joints (сустав -> кадры x 2, x вперёд, y вверх), wrong (0 или 1), kind (какая ошибка),
+person, source, exercise. Свои записи со страницы съёмки (koleno_P01.json) кладём в папку recordings,
+они читаются вместе с остальными, ничего менять не нужно.
+"""
+import glob, hashlib, io, json, os, pathlib, re, urllib.request, zipfile
+import numpy as np, pandas as pd
+
+HERE = pathlib.Path(__file__).parent
+DATA = HERE / "data"
+REHAB = "https://codeload.github.com/YattaHab/REHAB24-6-Standardized-Training-Data/zip/71b31a8853f9d9b5568d88484b4e3263ddc5da03"
+UIPRMD = "https://huggingface.co/datasets/JiaHuang01/UI-PRMD/resolve/main/"
+ZENODO = "https://zenodo.org/records/18859797/files/"
+SOURCES = {  # папка -> (адрес, какие файлы достать из архива)
+    "rehab24-6": (REHAB, "(Segmentation|_squat_).*csv$"),
+    "ui-prmd/ok": (UIPRMD + "Segmented%20Movements.zip", "Vicon/Positions/m01"),
+    "ui-prmd/wrong": (UIPRMD + "Incorrect%20Segmented%20Movements.zip", "Vicon/Positions/m01"),
+    **{f"squat-camera/{name}": (ZENODO + name + ".zip?download=1", "csv$") for name in ("00_Standard", "01_Err_Shallow", "02_Err_GoodMorning")},
+}
+NAMES = ["shoulder", "hip", "knee", "ankle"]
+
+
+def download():
+    for folder, (url, pattern) in SOURCES.items():
+        target = DATA / folder
+        if target.exists():
+            continue
+        print("Скачиваю", folder)
+        with urllib.request.urlopen(url) as answer:
+            archive = zipfile.ZipFile(io.BytesIO(answer.read()))
+        for name in archive.namelist():
+            if re.search(pattern, name):
+                archive.extract(name, target)
+
+
+def find(folder, ending):
+    return sorted(glob.glob(str(DATA / folder / "**" / ending), recursive=True))
+
+
+def rehab():
+    """REHAB24-6: 9 человек, приседания, верно или неверно. Захват движения, 3D. Лицензия CC BY-NC 4.0."""
+    info = pd.read_csv(find("rehab24-6", "Segmentation.csv")[0], sep=";").set_index(["video_id", "repetition_number"])
+    table = pd.read_csv(find("rehab24-6", "rehab246_squat*.csv")[0])
+    for key, rep in table.groupby(["subject_id", "repetition"]):
+        if info.loc[key].mocap_erroneous:
+            continue
+        point = lambda name: rep[[f"{name}_{axis}" for axis in "XYZ"]].values
+        middle = lambda name: (point("Left" + name) + point("Right" + name)) / 2
+        across = (point("LeftShoulder") - point("RightShoulder")).mean(0) * [1, 0, 1]
+        forward = np.cross(across / np.linalg.norm(across), [0, 1, 0])
+        joints = {name: np.c_[middle(name.title()) @ forward, middle(name.title())[:, 1]] for name in NAMES}
+        ok = bool(rep.is_correct.iloc[0])
+        yield dict(joints=joints, wrong=int(not ok), kind="correct" if ok else "wrong", person=f"rehab{info.loc[key].person_id}",
+                   source="REHAB24-6", exercise="squat")
+
+
+def ui_prmd():
+    """UI-PRMD: 10 человек, по 10 правильных и 10 неправильных приседаний. Захват движения, 39 меток. Лицензия PDDL."""
+    marker = {name: i for i, name in enumerate(
+        "LFHD RFHD LBHD RBHD C7 T10 CLAV STRN RBAK LSHO LUPA LELB LFRM LWRA LWRB LFIN RSHO RUPA RELB RFRM RWRA RWRB RFIN "
+        "LASI RASI LPSI RPSI LTHI LKNE LTIB LANK LHEE LTOE RTHI RKNE RTIB RANK RHEE RTOE".split())}
+    for wrong, folder in enumerate(["ui-prmd/ok", "ui-prmd/wrong"]):
+        for path in find(folder, "Vicon/Positions/m01_*.txt"):
+            points = np.loadtxt(path, delimiter=",")
+            points = points.reshape(len(points), 39, 3)[::3]                       # 100 кадров в секунду -> 33
+            middle = lambda *names: np.mean([points[:, marker[name]] for name in names], axis=0)
+            forward = (middle("LTOE", "RTOE") - middle("LHEE", "RHEE")).mean(0) * [1, 1, 0]
+            forward /= np.linalg.norm(forward)
+            body = {"shoulder": middle("LSHO", "RSHO"), "hip": middle("LASI", "RASI", "LPSI", "RPSI") - [0, 0, 80],   # сустав ниже меток на поясе
+                    "knee": middle("LKNE", "RKNE"), "ankle": middle("LANK", "RANK")}
+            person = re.search(r"_s(\d+)_", os.path.basename(path))[1]
+            yield dict(joints={name: np.c_[p @ forward, p[:, 2]] for name, p in body.items()}, wrong=wrong,
+                       kind="wrong" if wrong else "correct", person=f"ui{person}", source="UI-PRMD", exercise="squat")
+
+
+def squat_camera():
+    """Приседания с обычной камеры, точки MediaPipe, 17 человек. Лицензия CC BY 4.0."""
+    seen = set()
+    for path in find("squat-camera", "*.csv"):
+        name = re.match(r"(p\d+)_(Standard|Shallow|GM)_", os.path.basename(path))
+        code = hashlib.md5(pathlib.Path(path).read_bytes()).hexdigest()
+        if not name or code in seen:                                               # архивы частично повторяют друг друга
+            continue
+        seen.add(code)
+        table = pd.read_csv(path)
+        side = 0 if table.v_25.mean() > table.v_26.mean() else 1                   # нога, которую камера видит лучше
+        point = lambda i: np.c_[table[f"x_{i + side}"] * 16 / 9, -table[f"y_{i + side}"]]
+        face = np.sign((point(31) - point(29))[:, 0].mean())
+        kind = {"Standard": "correct", "Shallow": "short", "GM": "lean_forward"}[name[2]]
+        yield dict(joints={joint: point(i) * [face, 1] for joint, i in zip(NAMES, (11, 23, 25, 27))}, wrong=int(kind != "correct"),
+                   kind=kind, person=f"camera{name[1]}", source="Камера", exercise="squat")
+
+
+def recordings(folder=HERE / "recordings"):
+    """Наши записи со страницы съёмки: koleno_P01.json, koleno_P02.json..."""
+    exercise = {"seated_knee_extension": "seated", "straight_leg_raise": "raise", "squat": "squat"}
+    takes = {take["id"]: take for path in sorted(pathlib.Path(folder).glob("koleno_*.json"))
+             for take in json.loads(path.read_text(encoding="utf-8"))["takes"]}
+    for take in takes.values():
+        seen = [i for i, p in enumerate(take["points"]) if p is not None]
+        time = np.array(take["time"])[seen]
+        points = np.array([take["points"][i] for i in seen], float).reshape(-1, 33, 4)
+        leg = 0 if take["leg"] == "left" else 1
+        point = lambda i: points[:, i + leg, :2] * [take["width"], -take["height"]]
+        lying = take["exercise"] == "straight_leg_raise"
+        face = np.sign(np.median((point(27) - point(11) if lying else (point(31) - point(29)) + 0.5 * (point(25) - point(23)))[:, 0]))
+        hidden = (points[:, [11 + leg, 23 + leg, 25 + leg, 27 + leg], 3] < 0.5).any(1)
+        for rep in take["reps"]:
+            inside = (time >= rep["start"]) & (time <= rep["end"])
+            if inside.sum() < 8 or hidden[inside].mean() > 0.3:                    # плохо видно: такой повтор не берём
+                continue
+            yield dict(joints={joint: point(i)[inside] * [face, 1] for joint, i in zip(NAMES, (11, 23, 25, 27))},
+                       wrong=int(take["label"] != "correct"), kind=take["label"], person=f"our{take['person']}", source="Наши записи",
+                       exercise=exercise[take["exercise"]])
+
+
+def load(exercise):
+    download()
+    ready = [rehab, ui_prmd, squat_camera] if exercise == "squat" else []
+    return [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]

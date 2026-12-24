@@ -1,0 +1,4 @@
+data/
+recordings/*.json
+tests/cases.json
+__pycache__/
