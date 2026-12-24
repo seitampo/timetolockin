@@ -1,3 +1,4 @@
+import { LANG, t } from "./i18n.js";
 import { CONFIG } from "./config.js";
 import { AREAS, EXERCISES, ORDER, areaOf, errorName } from "./exercises.js";
 
@@ -13,7 +14,7 @@ export const Dates = {
   key(date = new Date()) { return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-"); },
   shift(key, days) { const [y, m, d] = key.split("-").map(Number); return this.key(new Date(y, m - 1, d + days)); },
   between(a, b) { const at = (key) => { const [y, m, d] = key.split("-").map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((at(b) - at(a)) / 86400000); },
-  text(key, options = { day: "numeric", month: "long" }) { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("ru", options); },
+  text(key, options = { day: "numeric", month: "long" }) { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(LANG === "ru" ? "ru" : "en-GB", options); },
 };
 
 export const Store = {
@@ -116,10 +117,10 @@ export function todayPlan(player, pain, area = player.area) {
 export const planMinutes = (items) => Math.max(1, Math.round((items.reduce((sum, i) => sum + i.reps * (i.hold + 4) + 20, 0) + Math.max(0, items.length - 1) * CONFIG.restSeconds) / 60));
 
 export function diaryCsv(player) {
-  const rows = [["день", "время", "режим", "упражнение", "сторона", "засчитано", "с ошибкой", "недотянул", "лучший результат", "боль до", "боль после", "остановился из-за боли", "ошибки"]];
+  const rows = [[t`день`, t`время`, t`режим`, t`упражнение`, t`сторона`, t`засчитано`, t`с ошибкой`, t`недотянул`, t`лучший результат`, t`боль до`, t`боль после`, t`остановился из-за боли`, t`ошибки`]];
   for (const s of player.sessions) for (const i of s.items) {
     const errors = Object.entries(i.errors).map(([key, count]) => `${errorName(i.exercise, key)}: ${count}`).join("; ");
-    rows.push([s.day, s.time, s.view === "game" ? "игра" : "показ", EXERCISES[i.exercise].name, areaOf(i.exercise).sides[i.leg], i.reps, failsIn({ items: [i] }), i.misses, i.best === null ? "" : `${i.best}${EXERCISES[i.exercise].unit}`, s.painBefore ?? "", s.painAfter ?? "", s.stopped ? "да" : "", errors]);
+    rows.push([s.day, s.time, s.view === "game" ? t`игра` : t`показ`, EXERCISES[i.exercise].name, areaOf(i.exercise).sides[i.leg], i.reps, failsIn({ items: [i] }), i.misses, i.best === null ? "" : `${i.best}${EXERCISES[i.exercise].unit}`, s.painBefore ?? "", s.painAfter ?? "", s.stopped ? t`да` : "", errors]);
   }
   return rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(";")).join("\r\n");
 }
@@ -127,7 +128,7 @@ export function diaryCsv(player) {
 // Придуманный дневник, чтобы увидеть, как выглядит прогресс через месяц
 export function examplePlayer(today = Dates.key()) {
   const wave = (i, salt) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
-  const player = { id: "example", name: "Пример", area: "knee", leg: "right", arm: "right", plan: structuredClone(CONFIG.plan), sessions: [], restDays: [], example: true };
+  const player = { id: "example", name: t`Пример`, area: "knee", leg: "right", arm: "right", plan: structuredClone(CONFIG.plan), sessions: [], restDays: [], example: true };
   for (let ago = 27; ago >= 0; ago -= 1) {
     const i = 27 - ago, day = Dates.shift(today, -ago);
     if ([4, 11, 12, 19].includes(i)) continue;

@@ -1,4 +1,5 @@
 // Страница для телефона: снимает, находит точки тела или кисти и передаёт их на большой экран.
+import { t, translatePage } from "../js/i18n.js";
 import { CAMERA_ERRORS, BodyCamera } from "../js/camera.js";
 import { BODIES } from "../js/bodies.js";
 import { CONFIG } from "../js/config.js";
@@ -16,10 +17,10 @@ function showCode() { $("code").value = codeFromLink(); $("codeBox").hidden = Bo
 
 async function open() {
   const code = $("code").value.trim();
-  if (!/^\d{6}$/.test(code)) { status("Введи шесть цифр с большого экрана"); $("code").focus(); return; }
-  $("open").disabled = true; $("bar").hidden = false; status("Загружаю модель, в первый раз это 23 МБ");
+  if (!/^\d{6}$/.test(code)) { status(t`Введи шесть цифр с большого экрана`); $("code").focus(); return; }
+  $("open").disabled = true; $("bar").hidden = false; status(t`Загружаю модель, в первый раз это 23 МБ`);
   try { await camera.start((share) => { $("bar").firstElementChild.style.width = `${share * 100}%`; }, kind, facing); }
-  catch (error) { camera.stop(); status(CAMERA_ERRORS[error.name] || `Камера не запустилась: ${error.message || error}`); return; }
+  catch (error) { camera.stop(); status(CAMERA_ERRORS[error.name] || t`Камера не запустилась: ${error.message || error}`); return; }
   finally { $("open").disabled = false; $("bar").hidden = true; }
   status(""); shooting = true; $("welcome").hidden = true; $("shoot").hidden = false;
   link = new PhoneLink(code, showLink, want); showLink(link.ready); keepAwake();
@@ -29,15 +30,15 @@ async function open() {
 async function want(next) {
   if (next === kind || !shooting) return;
   kind = next; showLink(ready);
-  try { await camera.use(next); } catch { close(); status("Модель не загрузилась. Проверь интернет и попробуй ещё раз"); return; }
+  try { await camera.use(next); } catch { close(); status(t`Модель не загрузилась. Проверь интернет и попробуй ещё раз`); return; }
   if (kind !== next) await camera.use(kind); showLink(ready);
 }
 
 function showLink(now) {
   ready = now;
-  if (camera.kind !== kind) { $("link").className = ""; $("link").textContent = `Загружаю модель ${kind === "hand" ? "для пальцев" : "для тела"}, подожди`; return; }
+  if (camera.kind !== kind) { $("link").className = ""; $("link").textContent = t`Загружаю модель ${kind === "hand" ? t`для пальцев` : t`для тела`}, подожди`; return; }
   $("link").className = ready ? "ok" : "";
-  $("link").textContent = ready ? `Экран на связи. Поставь телефон, чтобы видно было ${kind === "hand" ? "всю ладонь" : "всё тело"}` : "Ищу большой экран. Проверь интернет и что на нём открыт код";
+  $("link").textContent = ready ? t`Экран на связи. Поставь телефон, чтобы видно было ${kind === "hand" ? t`всю ладонь` : t`всё тело`}` : t`Ищу большой экран. Проверь интернет и что на нём открыт код`;
 }
 
 function close() {
@@ -68,8 +69,8 @@ function frame(now) {
 $("open").onclick = open; $("stop").onclick = close;
 $("flip").onclick = async () => {
   $("flip").disabled = true; facing = facing === "user" ? "environment" : "user";
-  try { await camera.start(undefined, kind, facing); } catch { close(); status("Эта камера не включилась, попробуй ещё раз"); }
+  try { await camera.start(undefined, kind, facing); } catch { close(); status(t`Эта камера не включилась, попробуй ещё раз`); }
   $("flip").disabled = false;
 };
 addEventListener("hashchange", showCode);
-showCode(); requestAnimationFrame(frame);
+translatePage(); showCode(); requestAnimationFrame(frame);

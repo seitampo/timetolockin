@@ -1,4 +1,5 @@
 // Занятие: ведёт человека по упражнениям, связывает камеру, тренера, игру, голос и подсказки на экране.
+import { t } from "./i18n.js";
 import { CONFIG } from "./config.js";
 import { AREAS, EXERCISES, areaOf, sideName, upText } from "./exercises.js";
 import { BODIES } from "./bodies.js";
@@ -20,19 +21,19 @@ export const Practice = new PracticeBody();
 const Camera = new BodyCamera($("video")), Phone = new PhoneCamera();
 
 const PROBLEMS = {
-  nobody: ["Не вижу тебя", "Встань или сядь так, чтобы попасть в кадр целиком"],
-  edge: ["Не помещаешься в кадр", "Отодвинь камеру или отойди дальше"],
-  dim: ["Плохо вижу тебя", "Добавь света и убери то, что закрывает руку или ногу"],
-  front: ["Повернись боком", "Камера должна видеть тебя сбоку"],
-  sideways: ["Повернись лицом к камере", "Камера должна видеть оба плеча"],
-  otherSide: ["Развернись", "К камере нужна другая сторона"],
-  silent: ["Нет связи с телефоном", "Проверь, что его экран не погас и страница открыта"],
+  nobody: [t`Не вижу тебя`, t`Встань или сядь так, чтобы попасть в кадр целиком`],
+  edge: [t`Не помещаешься в кадр`, t`Отодвинь камеру или отойди дальше`],
+  dim: [t`Плохо вижу тебя`, t`Добавь света и убери то, что закрывает руку или ногу`],
+  front: [t`Повернись боком`, t`Камера должна видеть тебя сбоку`],
+  sideways: [t`Повернись лицом к камере`, t`Камера должна видеть оба плеча`],
+  otherSide: [t`Развернись`, t`К камере нужна другая сторона`],
+  silent: [t`Нет связи с телефоном`, t`Проверь, что его экран не погас и страница открыта`],
 };
 const HAND_PROBLEMS = {
-  nobody: ["Не вижу руку", "Подними ладонь перед камерой, пальцы вверх"],
-  edge: ["Кисть не помещается", "Отодвинь руку от камеры или к середине кадра"],
-  far: ["Поднеси руку ближе", "Кисть слишком маленькая, пальцы плохо видно"],
-  edgeOn: ["Поверни ладонь к камере", "Сбоку не видно, какие пальцы согнуты"],
+  nobody: [t`Не вижу руку`, t`Подними ладонь перед камерой, пальцы вверх`],
+  edge: [t`Кисть не помещается`, t`Отодвинь руку от камеры или к середине кадра`],
+  far: [t`Поднеси руку ближе`, t`Кисть слишком маленькая, пальцы плохо видно`],
+  edgeOn: [t`Поверни ладонь к камере`, t`Сбоку не видно, какие пальцы согнуты`],
 };
 const problemText = (coach, key) => (coach.body.kind === "hand" && HAND_PROBLEMS[key]) || PROBLEMS[key];
 
@@ -45,16 +46,16 @@ export async function startWorkout({ practice, view, pain, only = null }) {
   Sound.muted = Store.data.muted; Sound.unlock();
   const bar = el("i");
   const linked = phone && !Phone.silent();                                              // телефон уже на связи с прошлого раза
-  if (linked && !(Phone.lastKind === kind)) page("Телефон переключается", { back: stopQuietly }, el("p", { class: "lead" }, kind === "hand" ? "Он загружает модель, которая видит пальцы, около 8 МБ." : "Он загружает модель, которая видит всё тело, около 9 МБ."), el("p", { class: "small" }, "Если долго ничего не происходит, посмотри на экран телефона."));
+  if (linked && !(Phone.lastKind === kind)) page(t`Телефон переключается`, { back: stopQuietly }, el("p", { class: "lead" }, kind === "hand" ? t`Он загружает модель, которая видит пальцы, около 8 МБ.` : t`Он загружает модель, которая видит всё тело, около 9 МБ.`), el("p", { class: "small" }, t`Если долго ничего не происходит, посмотри на экран телефона.`));
   if (phone && !linked) { const ready = openConnect(Phone.link, stopQuietly, kind); Phone.link.open().then(() => { if (Workout.active === work) ready(); }, () => {}); }
-  else if (!practice && !phone) page("Включаю камеру", { back: stopQuietly }, el("p", { class: "lead" }, `Разреши доступ, если браузер спросит. ${kind === "hand" ? "Сядь перед ноутбуком так, чтобы до камеры было примерно полметра." : "Поставь ноутбук на стол или стул в двух-трёх шагах от себя."}`), el("div", { class: "loading" }, bar), el("p", { class: "small" }, `В первый раз скачивается модель, которая находит ${kind === "hand" ? "пальцы" : "тело"} на картинке, около 23 МБ. Видео не записывается.`));
+  else if (!practice && !phone) page(t`Включаю камеру`, { back: stopQuietly }, el("p", { class: "lead" }, t`Разреши доступ, если браузер спросит. ${kind === "hand" ? t`Сядь перед ноутбуком так, чтобы до камеры было примерно полметра.` : t`Поставь ноутбук на стол или стул в двух-трёх шагах от себя.`}`), el("div", { class: "loading" }, bar), el("p", { class: "small" }, t`В первый раз скачивается модель, которая находит ${kind === "hand" ? t`пальцы` : t`тело`} на картинке, около 23 МБ. Видео не записывается.`));
   try { await source.start((share) => { bar.style.width = `${share * 100}%`; }, kind); }
   catch (error) {
     if (Workout.active !== work) return;
     source.stop(); Workout.active = null;
-    page(phone ? "Телефон не подключился" : "Камера не включилась", { back: go.home }, el("p", { class: "lead" }, EMBEDDED ? "В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome." : phone ? "Не получилось связаться с телефоном. Для этого нужен интернет и на телефоне, и здесь." : CAMERA_ERRORS[error.name] || `Что-то пошло не так: ${error.message || error}`),
-      el("div", { class: "row" }, EMBEDDED ? null : button("Попробовать ещё раз", () => startWorkout({ practice, view, pain, only }), "primary"),
-        button(phone ? "Снимать ноутбуком" : "Снимать телефоном", () => { Store.data.phone = !phone; Store.save(); startWorkout({ practice, view, pain, only }); }), button("Посмотреть без камеры", () => startWorkout({ practice: true, view, pain: null, only }))));
+    page(phone ? t`Телефон не подключился` : t`Камера не включилась`, { back: go.home }, el("p", { class: "lead" }, EMBEDDED ? t`В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome.` : phone ? t`Не получилось связаться с телефоном. Для этого нужен интернет и на телефоне, и здесь.` : CAMERA_ERRORS[error.name] || t`Что-то пошло не так: ${error.message || error}`),
+      el("div", { class: "row" }, EMBEDDED ? null : button(t`Попробовать ещё раз`, () => startWorkout({ practice, view, pain, only }), "primary"),
+        button(phone ? t`Снимать ноутбуком` : t`Снимать телефоном`, () => { Store.data.phone = !phone; Store.save(); startWorkout({ practice, view, pain, only }); }), button(t`Посмотреть без камеры`, () => startWorkout({ practice: true, view, pain: null, only }))));
     return;
   }
   if (Workout.active !== work) { if (!Workout.active) source.stop(); return; }         // нажали «Назад», пока грузилось
@@ -79,7 +80,7 @@ export function workoutFrame(dt, now) {
   const work = Workout.active;
   if (!work || work.stage === "loading") return;
   const { coach, source } = work;
-  if (source.lost) return finishWorkout(false, source === Phone ? "Связь с телефоном пропала, поэтому занятие закончилось раньше. То, что уже сделано, сохранено." : "Камера отключилась, поэтому занятие закончилось раньше. То, что уже сделано, сохранено.");
+  if (source.lost) return finishWorkout(false, source === Phone ? t`Связь с телефоном пропала, поэтому занятие закончилось раньше. То, что уже сделано, сохранено.` : t`Камера отключилась, поэтому занятие закончилось раньше. То, что уже сделано, сохранено.`);
   if (work.stage === "rest") { source.detect(now); restFrame(dt); return; }
   if (work.practice) source.part = coach.part;
   if (source.detect(now, CONFIG.detect.maxFps)) {
@@ -102,43 +103,43 @@ function cue(text, note, tone, seconds, say = true) {
 
 function onCoachEvent(event) {
   const work = Workout.active, { coach } = work, ex = coach.exercise, { type } = event;
-  if (type === "still") Sound.say("Вижу. Замри на секунду", true);
+  if (type === "still") Sound.say(t`Вижу. Замри на секунду`, true);
   if (type === "calibrated") { Sound.play("ready"); Sound.say(ex.trial, true); }
-  if (type === "trialDone") { Sound.play("hit"); cue("Запомнил!", ex.down, "good", 1.8, false); Sound.say(`Запомнил. ${ex.down}`, true); }
-  if (type === "ready") { cue("Начали!", upText(ex, coach.part), "good", 1.4, false); Sound.say(`Начали. ${upText(ex, coach.part)}`, true); }
+  if (type === "trialDone") { Sound.play("hit"); cue(t`Запомнил!`, ex.down, "good", 1.8, false); Sound.say(t`Запомнил. ${ex.down}`, true); }
+  if (type === "ready") { cue(t`Начали!`, upText(ex, coach.part), "good", 1.4, false); Sound.say(t`Начали. ${upText(ex, coach.part)}`, true); }
   if (type === "zone") Sound.play(ex.parts ? "finger" : "zone", coach.part);
   if (type === "second") Sound.play("tick", coach.holdSeconds - event.left);
   if (type === "hit") { Sound.play("hit"); if (coach.repsDone < 2) Sound.say(ex.down, true); }
   if (type === "fail") failed(event, ex);
-  if (type === "again") cue("Ещё раз", upText(ex, coach.part), "", 1.6);
-  if (type === "advice" && !(performance.now() - work.advised[event.key] < 20000)) { work.advised[event.key] = performance.now(); cue(ex.errors[event.key].say, event.late ? "Это совет, повтор засчитан" : "Это совет, повтор засчитается", "warn", 2.4); }
-  if (type === "miss") cue(event.reason === "short" ? ex.short : "Держи чуть дольше", "Этот раз не считаем, попробуй ещё", "warn", 2.2);
-  if (type === "easier") cue("Сделал цель полегче", "Двигайся, как удобно", "good", 2.4);
+  if (type === "again") cue(t`Ещё раз`, upText(ex, coach.part), "", 1.6);
+  if (type === "advice" && !(performance.now() - work.advised[event.key] < 20000)) { work.advised[event.key] = performance.now(); cue(ex.errors[event.key].say, event.late ? t`Это совет, повтор засчитан` : t`Это совет, повтор засчитается`, "warn", 2.4); }
+  if (type === "miss") cue(event.reason === "short" ? ex.short : t`Держи чуть дольше`, t`Этот раз не считаем, попробуй ещё`, "warn", 2.2);
+  if (type === "easier") cue(t`Сделал цель полегче`, t`Двигайся, как удобно`, "good", 2.4);
   if (type === "rep") {
     Sound.play("good");
     if (coach.phase === "done") return;
     if (ex.parts) { Sound.say(upText(ex, coach.part), true); return; }                     // важнее сказать, какой палец следующий
-    Sound.say(event.count === Math.ceil(coach.targetReps / 2) && coach.targetReps > 4 ? `${event.count}. Половина!` : event.count === coach.targetReps - 1 ? "Последний" : String(event.count));
+    Sound.say(event.count === Math.ceil(coach.targetReps / 2) && coach.targetReps > 4 ? t`${event.count}. Половина!` : event.count === coach.targetReps - 1 ? t`Последний` : String(event.count));
   }
   if (type === "done") {
-    if (coach.enough) { cue("На это упражнение хватит", `Попыток было много, ${areaOf(ex.id).tired}`, "good", 5); work.endAt = performance.now() + 3600; return; }
-    Sound.play("win"); cue("Готово!", "", "good", 5, false); Sound.say("Готово, молодец", true); work.endAt = performance.now() + 2600;
+    if (coach.enough) { cue(t`На это упражнение хватит`, t`Попыток было много, ${areaOf(ex.id).tired}`, "good", 5); work.endAt = performance.now() + 3600; return; }
+    Sound.play("win"); cue(t`Готово!`, "", "good", 5, false); Sound.say(t`Готово, молодец`, true); work.endAt = performance.now() + 2600;
   }
 }
 
 // Ошибка: повтор не засчитан. Красная полоса висит, пока человек не вернётся в начало
 function failed({ key, late }, ex) {
   const text = ex[key] || ex.errors[key].say;
-  Sound.play("fail"); cue(text, late ? "Повтор не засчитан, попробуй ещё раз" : `Повтор не засчитан. ${ex.back}`, "bad", late ? 2.6 : 60, false);
-  Sound.say(`${text}. Не считаю`, true);
+  Sound.play("fail"); cue(text, late ? t`Повтор не засчитан, попробуй ещё раз` : t`Повтор не засчитан. ${ex.back}`, "bad", late ? 2.6 : 60, false);
+  Sound.say(t`${text}. Не считаю`, true);
 }
 
 function updateHud(now) {
   const work = Workout.active, { coach } = work, ex = coach.exercise, getReady = preparing(coach);
   const silent = work.source === Phone && Phone.silent();
   let title, note = "", tone = "";
-  setText("reps", coach.repsDone, $("reps").firstChild); setText("reps", ` из ${coach.targetReps}`, $("reps").lastChild);
-  setText("failed", coach.failedCount ? `Не засчитано с ошибкой: ${coach.failedCount}` : "");
+  setText("reps", coach.repsDone, $("reps").firstChild); setText("reps", t` из ${coach.targetReps}`, $("reps").lastChild);
+  setText("failed", coach.failedCount ? t`Не засчитано с ошибкой: ${coach.failedCount}` : "");
   [...$("dots").children].forEach((dot, i) => { dot.className = i < coach.repsDone ? "done" : ""; });
 
   if (work.cue && work.cue.until < now) work.cue = null;
@@ -146,13 +147,13 @@ function updateHud(now) {
     [title, note] = problemText(coach, silent ? "silent" : coach.problem); tone = "warn";
     if (now - work.problemSaid > 8000) { work.problemSaid = now; Sound.say(title); }
   } else if (getReady) {
-    title = coach.phase === "setup" ? ex.place : coach.phase === "still" ? "Замри на секунду" : ex.trial;
-    note = coach.phase === "setup" ? ex.placeMore : coach.phase === "still" ? "Запоминаю исходное положение" : work.practice ? "Держи пробел, чтобы двигаться. Клавиша E (У) показывает ошибку" : "Так я узнаю, как удобно тебе. Тянуть через боль не нужно";
+    title = coach.phase === "setup" ? ex.place : coach.phase === "still" ? t`Замри на секунду` : ex.trial;
+    note = coach.phase === "setup" ? ex.placeMore : coach.phase === "still" ? t`Запоминаю исходное положение` : work.practice ? t`Держи пробел, чтобы двигаться. Клавиша E (У) показывает ошибку` : t`Так я узнаю, как удобно тебе. Тянуть через боль не нужно`;
     if (coach.phase === "setup" && coach.problem && now - work.problemSaid > 9000) { if (work.problemSaid) Sound.say(problemText(coach, coach.problem)[0]); work.problemSaid = now; }
   } else if (work.cue) ({ text: title, note, tone } = work.cue);
   else if (coach.step === "hold") { title = `${ex.hold}: ${Math.ceil(coach.holdSeconds - coach.holdTime)}`; tone = "good"; }
   else title = coach.step === "back" ? ex.down : upText(ex, coach.part);
-  if (!note && work.practice) note = "Пробел двигает, E (У) показывает ошибку";
+  if (!note && work.practice) note = t`Пробел двигает, E (У) показывает ошибку`;
   else if (!note && coach.repsDone === 0 && work.view === "game") note = ex.story;
   setText("hint", title); setText("note", note); $("prompt").className = tone;
 
@@ -196,10 +197,10 @@ export function nextItem(skipped) {
   const next = work.plan[work.index], ex = EXERCISES[next.exercise], same = work.plan[work.index - 1].exercise === next.exercise;
   work.stage = "rest"; work.restLeft = CONFIG.restSeconds; work.clock = el("b", { class: "clock", role: "timer" }, String(CONFIG.restSeconds));
   show("page", null, el("div", { class: `rest ${next.exercise}` },
-    el("div", {}, heading("Отдохни"), work.clock, el("p", { class: "lead" }, same ? `Дальше то же самое, ${sideName(next.exercise, next.leg)}.` : `Дальше: ${ex.name.toLowerCase()}. ${ex.place}. ${ex.placeMore}`),
-      el("div", { class: "row" }, button("Продолжить сейчас", beginItem, "primary"), button("Закончить", () => finishWorkout(false)), button("Больно, стоп", () => finishWorkout(true), "danger"))),
+    el("div", {}, heading(t`Отдохни`), work.clock, el("p", { class: "lead" }, same ? t`Дальше то же самое, ${sideName(next.exercise, next.leg)}.` : t`Дальше: ${ex.name.toLowerCase()}. ${ex.place}. ${ex.placeMore}`),
+      el("div", { class: "row" }, button(t`Продолжить сейчас`, beginItem, "primary"), button(t`Закончить`, () => finishWorkout(false)), button(t`Больно, стоп`, () => finishWorkout(true), "danger"))),
     figure(next.exercise, next.leg === "right")));
-  Sound.say(same ? `Отдохни. Дальше ${sideName(next.exercise, next.leg)}` : `Отдохни. Дальше ${ex.name}`, true);
+  Sound.say(same ? t`Отдохни. Дальше ${sideName(next.exercise, next.leg)}` : t`Отдохни. Дальше ${ex.name}`, true);
 }
 
 function restFrame(dt) {
@@ -225,5 +226,5 @@ export function finishWorkout(stoppedByPain, notice = null) {
 function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Sound.hush(); }
 function stopQuietly() { closeWorkout(); go.home(); }
 
-export function showMute() { $("mute").textContent = Sound.muted ? "Включить звук" : "Без звука"; }
+export function showMute() { $("mute").textContent = Sound.muted ? t`Включить звук` : t`Без звука`; }
 export function toggleMute() { Sound.muted = Store.data.muted = !Sound.muted; if (Sound.muted) Sound.hush(); Store.save(); showMute(); }

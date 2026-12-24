@@ -9,6 +9,7 @@
 // bones      какие линии рисовать поверх картинки
 // seen, view что написать в списке «готов к началу»
 import { FINGERS, HAND, armAnglesFront, armAnglesSide, armJoints, bodyAngles, distance, facing, frontness, handAngles, handJoints, nearSide, sideJoints } from "./geometry.js";
+import { words } from "./i18n.js";
 
 const chain = (...names) => names.slice(1).map((name, i) => [names[i], name]);
 const FRONT = 0.5;            // плечи не уже половины длины спины: человек стоит лицом к камере
@@ -18,7 +19,7 @@ const EDGE_ON = 0.35;         // основания пальцев собрал�
 const sideways = (j, face, { points, width, height, set, oneSide, leg }) =>
   frontness(points, j, width, height) >= set.sideView ? "front" : oneSide && nearSide(face) !== leg ? "otherSide" : null;
 
-export const BODIES = {
+export const BODIES = words({
   leg: {
     kind: "pose", bones: chain("shoulder", "hip", "knee", "ankle", "heel", "toe"),
     need: ["shoulder", "hip", "knee", "ankle", "heel", "toe"], sure: ["shoulder", "hip", "knee", "ankle"],
@@ -48,4 +49,4 @@ export const BODIES = {
     },
     seen: "Вижу всю кисть", view: "Ладонь смотрит в камеру",
   },
-};
+});

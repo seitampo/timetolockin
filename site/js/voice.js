@@ -1,5 +1,7 @@
 // Звук и голос. Во время упражнения на экран смотреть неудобно, поэтому всё важное слышно.
-// Голос берём только тот, что установлен в системе и работает без интернета. Нет русского голоса: остаются сигналы и текст.
+import { LANG } from "./i18n.js";
+
+// Голос берём только тот, что установлен в системе и работает без интернета. Нет голоса на нужном языке: остаются сигналы и текст.
 export const Sound = {
   context: null, muted: false, voice: null, lastSpoken: 0,
 
@@ -9,7 +11,7 @@ export const Sound = {
   },
   findVoice() {
     if (!("speechSynthesis" in window)) return;
-    this.voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("ru") && v.localService) || null;
+    this.voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(LANG) && v.localService) || null;
   },
   note(frequency, seconds = 0.25, volume = 0.14, delay = 0, type = "triangle") {
     if (!this.context || this.muted) return;

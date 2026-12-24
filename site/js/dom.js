@@ -1,5 +1,6 @@
 // Помощники для экранов: создать элемент, кнопку, переключатель, открыть страницу.
 // Имена людей вставляем только как текст (el делает это сам), поэтому имя не может сломать страницу.
+import { LANG, OTHER, switchLanguage, t } from "./i18n.js";
 import { Store } from "./storage.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -18,8 +19,9 @@ export function el(tag, props = {}, ...children) {
 }
 export const button = (text, onclick, kind = "", props = {}) => el("button", { type: "button", class: kind, onclick, ...props }, text);
 
-// 1 повтор, 2 повтора, 5 повторов
+// 1 повтор, 2 повтора, 5 повторов. В английском форм две: 1 rep, 2 reps
 export function plural(n, one, few, many) {
+  if (LANG === "en") return `${n} ${n === 1 ? one : few}`;
   const a = n % 10, b = n % 100;
   return `${n} ${a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many}`;
 }
@@ -39,14 +41,16 @@ export const go = {};
 export function show(screen, nav, ...children) {
   document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
   const item = (key, text) => button(text, go[key], "", nav === key ? { "aria-current": "page" } : {});
-  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button("Взлёт", go.home, "brand"), el("nav", { "aria-label": "Разделы" }, item("home", "Сегодня"), item("progress", "Прогресс"), item("program", "Программа"), item("people", Store.player.name))]));
+  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button(t`Взлёт`, go.home, "brand"), el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("progress", t`Прогресс`), item("program", t`Программа`), item("people", Store.player.name)), languageButton()].filter(Boolean)));
   $("page").replaceChildren(...children.filter(Boolean));
   if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
 }
+// Страница, открытая как blob (так делают некоторые окна просмотра), не может открыться заново с другим адресом: там кнопки нет
+export const languageButton = () => location.protocol === "blob:" ? null : button(OTHER.name, switchLanguage, "link language", { lang: OTHER.lang });
 export const heading = (text) => el("h1", { tabindex: "-1" }, text);
 // Обычная страница с заголовком и, если нужно, кнопкой «Назад»
 export function page(title, { nav = null, back = null } = {}, ...children) {
-  show("page", nav, el("div", { class: "sheet" }, el("header", {}, back && el("div", {}, button("Назад", back, "link")), heading(title)), ...children));
+  show("page", nav, el("div", { class: "sheet" }, el("header", {}, back && el("div", {}, button(t`Назад`, back, "link")), heading(title)), ...children));
 }
 
 export function saveFile(name, text, type) {
@@ -57,6 +61,6 @@ export function saveFile(name, text, type) {
 // Страница открыта внутри окна просмотра файлов: там нет камеры и дневник не сохраняется
 export const EMBEDDED = window.self !== window.top;
 export function storageNotice() {
-  if (EMBEDDED) return el("p", { class: "notice" }, "Это окно просмотра. Камера здесь не включится, и дневник может не сохраниться. Скачай файл и открой его двойным щелчком в Chrome.");
-  return Store.broken ? el("p", { class: "notice" }, "Браузер не даёт сохранять дневник. Заниматься можно, но после закрытия вкладки всё забудется.") : null;
+  if (EMBEDDED) return el("p", { class: "notice" }, t`Это окно просмотра. Камера здесь не включится, и дневник может не сохраниться. Скачай файл и открой его двойным щелчком в Chrome.`);
+  return Store.broken ? el("p", { class: "notice" }, t`Браузер не даёт сохранять дневник. Заниматься можно, но после закрытия вкладки всё забудется.`) : null;
 }

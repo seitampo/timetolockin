@@ -1,4 +1,5 @@
 // Камера и модели MediaPipe: "pose" находит 33 точки тела, "hand" 21 точку кисти. Видео не записывается и никуда не отправляется.
+import { t } from "./i18n.js";
 import { HandLandmarker, PoseLandmarker } from "../vendor/mediapipe.js";
 
 const FILES = { loader: "vision_wasm_internal.js", wasm: "vision_wasm_internal.wasm", pose: "pose_landmarker_full.task", hand: "hand_landmarker.task" };
@@ -12,7 +13,7 @@ async function unpack(base64) {
 async function readFile(name, onbytes) {
   if (window.PoseAssets) return unpack(window.PoseAssets[name]);
   const response = await fetch(new URL(`../vendor/${FILES[name]}`, import.meta.url));
-  if (!response.ok) throw new Error("не скачалась модель, проверь интернет");
+  if (!response.ok) throw new Error(t`не скачалась модель, проверь интернет`);
   const reader = response.body.getReader(), parts = [];
   for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); onbytes(value.length); }
   return new Uint8Array(await new Blob(parts).arrayBuffer());
@@ -29,7 +30,7 @@ export class BodyCamera {
   // onprogress получает долю от 0 до 1, пока скачивается модель. kind: какая модель нужна. facing: "user" камера у экрана, "environment" сзади телефона
   async start(onprogress = () => {}, kind = "pose", facing = "user") {
     this.points = null;
-    if (!navigator.mediaDevices) throw Object.assign(new Error("нет камеры"), { name: "NotFoundError" });
+    if (!navigator.mediaDevices) throw Object.assign(new Error(t`нет камеры`), { name: "NotFoundError" });
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: facing }, audio: false });
     this.stop(); this.stream = stream;
     this.video.srcObject = stream;
@@ -91,7 +92,7 @@ export class BodyCamera {
 }
 
 export const CAMERA_ERRORS = {
-  NotAllowedError: "Браузер не дал доступ к камере. Нажми на значок камеры в строке адреса, разреши и попробуй ещё раз.",
-  NotFoundError: "Камера не найдена. Подключи её и попробуй ещё раз.",
-  NotReadableError: "Камера занята другой программой. Закрой её и попробуй ещё раз.",
+  NotAllowedError: t`Браузер не дал доступ к камере. Нажми на значок камеры в строке адреса, разреши и попробуй ещё раз.`,
+  NotFoundError: t`Камера не найдена. Подключи её и попробуй ещё раз.`,
+  NotReadableError: t`Камера занята другой программой. Закрой её и попробуй ещё раз.`,
 };

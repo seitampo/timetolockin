@@ -1,6 +1,7 @@
 // Запуск: какие есть экраны, кнопки, клавиши и главный цикл, который рисует каждый кадр.
 import { Store } from "./storage.js";
 import { $, go } from "./dom.js";
+import { translatePage } from "./i18n.js";
 import { drawLive } from "./live.js";
 import { openHome } from "./screens/home.js";
 import { openPeople, openWelcome } from "./screens/people.js";
@@ -36,6 +37,7 @@ addEventListener("keyup", (e) => {
 });
 addEventListener("blur", () => { Practice.pressed = Practice.mistake = false; });
 
+translatePage();
 Store.load();
 openHome();
 requestAnimationFrame(frame);

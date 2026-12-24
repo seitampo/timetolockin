@@ -17,14 +17,14 @@
 // из нашего блокнота rules_vs_model.ipynb (данные REHAB24-6). Касание пальцев и кулак подобраны
 // по точкам с открытых фотографий рук (HaGRID и ещё три набора), пределы для руки поставили сами. Врач эти числа не проверял.
 import { FINGERS } from "./geometry.js";
+import { words } from "./i18n.js";
 
-const TOUCH = [["указательного", "указательному"], ["среднего", "среднему"], ["безымянного", "безымянному"], ["мизинца", "мизинцу"]];
 // Плечо само немного идёт вверх вместе с рукой. Сколько именно, видно по пробному повтору, лишнее считаем ошибкой
 const extraShrug = (a, rest, top) => a.shrug - rest.shrug - (top.shrug - rest.shrug) * ((a.arm - rest.arm) / Math.max(1, top.arm - rest.arm));
 const otherTouch = (a, part) => nearest(a, part) < 45 && a[`to_${FINGERS[part]}`] > 55;      // большой палец встретился не с тем пальцем
 const nearest = (a, skip) => Math.min(...FINGERS.filter((f) => f !== FINGERS[skip]).map((f) => a[`to_${f}`]));
 
-export const EXERCISES = {
+export const EXERCISES = words({
   seated: {
     id: "seated", area: "knee", body: "leg", name: "Разгибание сидя", unit: "°",
     lying: false, oneSide: true, minRange: 25, cap: 200,
@@ -128,7 +128,7 @@ export const EXERCISES = {
   pinch: {
     id: "pinch", area: "hand", body: "hand", name: "Касания пальцев", unit: "%",
     oneSide: true, minRange: 30, cap: 200, enough: 55,                       // кончики ближе 45% длины ладони: это касание (подобрано по фото 2500 касаний)
-    parts: TOUCH.map(([of, to]) => ({ of, up: `Большой палец к ${to}` })),
+    parts: [{ up: "Большой палец к указательному" }, { up: "Большой палец к среднему" }, { up: "Большой палец к безымянному" }, { up: "Большой палец к мизинцу" }],
     measure: (a, part) => 100 - a[`to_${FINGERS[part]}`],                    // 100 значит, что кончики пальцев сошлись
     astray: otherTouch,                                                      // двигается, но не туда: главное число этого не показывает
     ready: (a) => a.fist < 90 && a.to_index > 50, pose: "Ладонь раскрыта",
@@ -143,10 +143,10 @@ export const EXERCISES = {
     },
     detect: { stillSpread: 14, start: 0.4, fastSeconds: 0.12, dropSeconds: 0.08 },
   },
-};
+});
 
 // Разделы приложения. side: какое поле человека хранит его рабочую сторону, нога и рука могут быть разными
-export const AREAS = {
+export const AREAS = words({
   knee: {
     name: "Колено", order: ["seated", "raise", "squat"], side: "leg", sides: { left: "левая нога", right: "правая нога", both: "обе ноги" },
     train: "Какую ногу тренируем", options: [["left", "Левая"], ["right", "Правая"], ["both", "Обе"]],
@@ -162,13 +162,13 @@ export const AREAS = {
     light: "половина повторов", isNew: true,
   },
   hand: {
-    name: "Пальцы", order: ["fist", "pinch"], side: "arm", sides: { left: "левая рука", right: "правая рука", both: "обе руки" },
-    train: "Какую руку тренируем", options: [["left", "Левая"], ["right", "Правая"], ["both", "Обе"]],
+    name: "Пальцы", order: ["fist", "pinch"], side: "arm", sides: { left: "левая рука|кисть", right: "правая рука|кисть", both: "обе руки|кисть" },
+    train: "Какую руку тренируем|кисть", options: [["left", "Левая"], ["right", "Правая"], ["both", "Обе"]],
     now: "Как кисть сейчас?", after: "Как кисть теперь?", tired: "пусть кисть отдохнёт", later: "Пальцам тоже нужно время. Возвращайся завтра.",
     doctor: "Если боль не проходит несколько дней, кисть опухла или палец не сгибается, покажи её врачу.", show: "покажи кисть врачу",
     light: "половина повторов", isNew: true,
   },
-};
+});
 export const ORDER = Object.values(AREAS).flatMap((area) => area.order);
 export const areaOf = (exercise) => AREAS[EXERCISES[exercise].area];
 export const sideName = (exercise, side) => areaOf(exercise).sides[side];
@@ -177,5 +177,5 @@ export const sideName = (exercise, side) => areaOf(exercise).sides[side];
 export const upText = (exercise, part) => (exercise.parts ? exercise.parts[part].up : exercise.up);
 
 // Ошибки, которые видны только после повтора, одинаковы для всех упражнений
-const TEMPO_NAMES = { fast: "слишком быстро начал", drop: "слишком быстро вернулся" };
+const TEMPO_NAMES = words({ fast: "слишком быстро начал", drop: "слишком быстро вернулся" });
 export function errorName(exercise, key) { return TEMPO_NAMES[key] || (EXERCISES[exercise].errors[key] || {}).name || key; }

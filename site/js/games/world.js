@@ -1,3 +1,4 @@
+import { words } from "../i18n.js";
 // Общее для всех игр: цвета мира, места по уровням, облака, звёзды и мелкие помощники рисования.
 
 // У каждого упражнения свой цветной мир
@@ -12,7 +13,7 @@ const WORLDS = {
 };
 // Каждый уровень меняет время суток или погоду: все цвета мира смешиваются с одним общим.
 // Розовый и рыжий с зелёным дают грязно-серый, поэтому для болота у таких мест свои цвета (squat)
-export const PLACES = [
+export const PLACES = words([
   { name: "Ясный день" },
   { name: "Розовое утро", mix: "#ff9ec4", k: 0.22, squat: { mix: "#7ff0d0", k: 0.2, skyTop: "#ff9ec4", skyLow: "#ffe3c9" } },
   { name: "Золотой час", mix: "#ff7a00", k: 0.28, raise: { mix: "#7a3cff", k: 0.12, skyTop: "#f78a2e", skyLow: "#ffe09a" }, squat: { mix: "#ffe100", k: 0.22, skyTop: "#f7a51c", skyLow: "#ffe58a" } },
@@ -21,7 +22,7 @@ export const PLACES = [
   { name: "Звёздная ночь", mix: "#0a1452", k: 0.6, skyTop: "#0a1550", skyLow: "#4257c4", sun: "#f6f1cf", stars: true },
   { name: "Северное сияние", mix: "#002c4a", k: 0.6, skyTop: "#021f38", skyLow: "#0f7f7c", sun: "#e6fbe9", stars: true, aurora: true },
   { name: "Снегопад", mix: "#cfe0ff", k: 0.42, snow: true },
-];
+]);
 
 function blend(a, b, k) {
   const part = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
