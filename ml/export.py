@@ -24,7 +24,7 @@ def train(exercise):
     round_all = lambda a: np.round(np.asarray(a, float), 6).tolist()
     return dict(other=EXERCISES[exercise]["other"], main=EXERCISES[exercise]["main"], usual=round_all(model.coef),
                 weights=round_all(model.line.coef_[0] / model.scale), bias=round(float(model.line.intercept_[0]), 6),
-                limit=round(odds(strict), 4), sure=round(odds(SURE), 4), people=len(set(data["people"])), reps=len(data["wrong"]))
+                limit=round(odds(strict), 4), sure=round(odds(SURE), 4), people=len(set(data["people"])), reps=int(data["asked"].sum()))
 
 
 if __name__ == "__main__":

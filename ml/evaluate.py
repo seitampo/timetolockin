@@ -27,6 +27,7 @@ def prepare(exercise):
     reps = [make_rep(r["joints"], exercise) for r in raw]
     sessions = np.array([r.get("session", r["person"]) for r in raw])        # образец свой для каждого подхода к камере
     return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, people=people, own=own_reps(wrong, sessions),
+                asked=np.array([r.get("height", 90) == 90 for r in raw]),     # проверяем на такой высоте руки, какую просит игра
                 source=np.array([r["source"] for r in raw]), kind=np.array([r["kind"] for r in raw]))
 
 
@@ -104,11 +105,12 @@ def one_split(name, data, train, test):
 
 def run(data):
     judged = np.array([i for i, own in enumerate(data["own"]) if len(own)])
+    tested = judged[data["asked"][judged]]
     everyone = np.arange(len(data["wrong"]))
-    jobs = [(name, "новый человек", p, everyone[data["people"] != p], judged[data["people"][judged] == p]) for name in METHODS for p in np.unique(data["people"][judged])]
+    jobs = [(name, "новый человек", p, everyone[data["people"] != p], tested[data["people"][tested] == p]) for name in METHODS for p in np.unique(data["people"][tested])]
     big = [s for s in np.unique(data["source"]) if len(set(data["people"][(data["source"] == s) & (data["wrong"] == 1)])) > 3]
     if len(big) > 1:
-        jobs += [(name, "новый набор", s, everyone[data["source"] != s], judged[data["source"][judged] == s]) for name in METHODS for s in big]
+        jobs += [(name, "новый набор", s, everyone[data["source"] != s], tested[data["source"][tested] == s]) for name in METHODS for s in big]
     # учиться и подбирать порог можно только на повторах, у которых есть образец
     results = Parallel(4)(delayed(one_split)(name, dict(data), np.intersect1d(train, judged), test) for name, _, _, train, test in jobs)
     rows = [pd.DataFrame({"способ": name, "проверка": check, "повтор": test, "оценка": score, "ответ": middle, "строгий": strict})

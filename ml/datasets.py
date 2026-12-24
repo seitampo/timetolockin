@@ -6,6 +6,7 @@ person, source, exercise. Если человек подходил к камер
 """
 import glob, hashlib, io, json, os, pathlib, pickle, re, urllib.request, zipfile
 import numpy as np, pandas as pd
+from features import body_angles
 
 HERE = pathlib.Path(__file__).parent
 DATA = HERE / "data"
@@ -198,8 +199,22 @@ def recordings(folder=HERE / "recordings"):
                        exercise=exercise[take["exercise"]])
 
 
+HEIGHTS = (75, 90, 105, 125, 180)        # до какой высоты поднята рука, в градусах. В игре просим до плеча, это 90
+
+
+def up_to(rep, height):
+    """Тот же повтор, как если бы человек поднял руку только до height градусов: кадры, где рука выше, убираем."""
+    low = body_angles(rep["joints"])["arm"] <= height
+    if low.sum() < 12:
+        low[:] = True
+    return rep | dict(joints={name: xy[low] for name, xy in rep["joints"].items()}, height=height, session=f"{rep.get('session', rep['person'])}-{height}")
+
+
 def load(exercise):
     if exercise == "squat":
         download()
     ready = {"squat": [rehab, ui_prmd, squat_camera], "arm_side": [rehab26], "arm_back": [rehab26]}.get(exercise, [])
-    return [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]
+    reps = [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]
+    if exercise == "arm_side":                                                     # в REHAB26 руку поднимают до 123-175 градусов, а в игре до 90
+        return [up_to(rep, height) for height in HEIGHTS for rep in reps]
+    return reps
