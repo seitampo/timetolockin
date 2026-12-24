@@ -1,6 +1,7 @@
 """Обучает модель на всех людях и сохраняет её для приложения в файл site/js/knee-model.js.
 
     python export.py            приседание
+    python export.py arm_side   рука в сторону; arm_back рука назад
     python export.py seated     разгибание сидя, когда появятся свои записи (модель добавится к уже готовым)
 """
 import json, pathlib, sys

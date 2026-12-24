@@ -122,57 +122,84 @@ def execheck():
                    kind="correct" if label == "correct" else "wrong", person=f"exe{person}", source="ExeCheck", exercise="squat")
 
 
+ARM_POINTS = {"shoulder": 11, "elbow": 13, "wrist": 15, "hip": 23, "ear": 7}       # левая сторона, правая на единицу больше
+
+
+def arm_joints(points, side, size, exercise):
+    """Суставы для упражнений на плечо из 33 точек. side: 0 рабочая рука левая, 1 правая. Куда направлен x, написано в features.py."""
+    point = lambda i: points[:, i, :2] * [size[0], -size[1]]
+    joints = {name: point(i + side) for name, i in ARM_POINTS.items()} | {f"other_{name}": point(ARM_POINTS[name] + 1 - side) for name in ("shoulder", "hip", "ear")}
+    joints["nose"] = point(0)
+    if exercise == "arm_side":
+        face = np.sign((joints["shoulder"] - joints["other_shoulder"])[:, 0].mean())
+    else:
+        face = np.sign((point(31) - point(29) + point(32) - point(30))[:, 0].mean())
+    return {name: xy * [face, 1] for name, xy in joints.items()}
+
+
 def rehab26():
-    """REHAB26: 5 человек, 273 приседания, снятые обычной камерой сбоку, 33 точки MediaPipe. Лицензия CC BY-NC 4.0.
-    Не обучаем на нём, а только проверяем готовую модель (check.py). Как скачать, написано в README."""
+    """REHAB26: 5 человек, обычная камера, 33 точки MediaPipe. Лицензия CC BY-NC 4.0. Как скачать, написано в README.
+    Приседания (сбоку) оставлены для проверки готовой модели (check.py). На руках (в сторону спереди, назад сбоку) обучаем."""
+    exercises = {1: "arm_side", 6: "squat", 7: "arm_back"}
     kinds = {"ERR_KNEES_FORWARD": "knees_forward", "ERR_LIFTED_HEELS": "lifted_heels", "ERR_KNEES_INSIDE": "knees_inside",
-             "ERR_TORSO_TO_SIDE": "torso_to_side", "ERR_SHALLOW_SQUAT": "short"}
+             "ERR_TORSO_TO_SIDE": "torso_to_side", "ERR_SHALLOW_SQUAT": "short", "ERR_LOW_ABDUCTION": "short", "ERR_BENT_ARM": "bent_arm",
+             "ERR_ELEVATED_SHOULDER": "shrug", "ERR_ARM_FORWARD": "arm_forward", "ERR_HEAD_TO_SIDE": "head_to_side", "ERR_ARM_TO_SIDE": "arm_to_side",
+             "ERR_TORSO_FORWARD": "torso_forward", "ERR_TORSO_ROTATION": "torso_rotation"}
     folder = DATA / "rehab26"
-    info = pd.read_csv(folder / "Segmentation.csv", sep=";").query("exercise_id == 6").sort_values(["person", "first_frame"])
+    info = pd.read_csv(folder / "Segmentation.csv", sep=";").sort_values(["exercise_id", "person", "first_frame"])
     archive, films = zipfile.ZipFile(folder / "mediapipe.zip"), {}
     names = {name.split("/")[-1]: name for name in archive.namelist()}
     for rep in info.itertuples():
-        turned = {1: rep.person_orientation, 3: 90 - rep.person_orientation}       # на сколько человек повёрнут от камеры, 90 это бок
-        camera = max(turned, key=turned.get)
-        if turned[camera] < 70:
+        exercise = exercises[rep.exercise_id]
+        turned = {1: rep.person_orientation, 2: abs(45 - rep.person_orientation), 3: 90 - rep.person_orientation}   # 0 лицом к камере, 90 боком
+        camera = (min if exercise == "arm_side" else max)(turned, key=turned.get)
+        if turned[camera] > 25 if exercise == "arm_side" else turned[camera] < 70:
             continue
         film = f"{rep.video_id}_cam{camera}_2d.npy"
         if film not in films:
             films[film] = np.load(io.BytesIO(archive.read(names[film])), allow_pickle=False)
         points = films[film][rep.first_frame:rep.last_frame + 1]
-        near = int(points[:, 26, 3].mean() > points[:, 25, 3].mean())               # какая нога ближе к камере
-        point = lambda i: points[:, i + near, :2] * [9, -16]                        # кадр вертикальный, 9 на 16
-        face = np.sign((point(31) - point(29))[:, 0].mean())
+        if exercise == "squat":
+            near = int(points[:, 26, 3].mean() > points[:, 25, 3].mean())           # какая нога ближе к камере
+            point = lambda i: points[:, i + near, :2] * [9, -16]                    # кадр вертикальный, 9 на 16
+            face = np.sign((point(31) - point(29))[:, 0].mean())
+            joints = {name: point(i) * [face, 1] for name, i in zip(NAMES, (11, 23, 25, 27))}
+        else:
+            joints = arm_joints(points, 1, (9, 16), exercise)                       # здесь все работают правой рукой
         ok = rep.correctness_score == 1
-        yield dict(joints={name: point(i) * [face, 1] for name, i in zip(NAMES, (11, 23, 25, 27))}, wrong=int(not ok),
-                   kind="correct" if ok else kinds[rep.error_description], person=f"rehab26-{rep.person}",
-                   session=f"{rep.person}-{rep.person_orientation}", source="REHAB26", exercise="squat")
+        yield dict(joints=joints, wrong=int(not ok), kind="correct" if ok else kinds[rep.error_description], person=f"rehab26-{rep.person}",
+                   session=f"{rep.person}-{rep.person_orientation}", source="REHAB26", exercise=exercise)
 
 
 def recordings(folder=HERE / "recordings"):
     """Наши записи со страницы съёмки: koleno_P01.json, koleno_P02.json..."""
-    exercise = {"seated_knee_extension": "seated", "straight_leg_raise": "raise", "squat": "squat"}
+    exercise = {"seated_knee_extension": "seated", "straight_leg_raise": "raise", "squat": "squat", "arm_side": "arm_side", "arm_back": "arm_back"}
     takes = {take["id"]: take for path in sorted(pathlib.Path(folder).glob("koleno_*.json"))
              for take in json.loads(path.read_text(encoding="utf-8"))["takes"]}
     for take in takes.values():
+        if take.get("kind") == "hand" or take["exercise"] not in exercise:         # для кисти и новых упражнений модели пока нет
+            continue
         seen = [i for i, p in enumerate(take["points"]) if p is not None]
         time = np.array(take["time"])[seen]
         points = np.array([take["points"][i] for i in seen], float).reshape(-1, 33, 4)
-        leg = 0 if take["leg"] == "left" else 1
+        leg = 0 if (take.get("arm") or take["leg"]) == "left" else 1               # рабочая сторона
+        arm = take["exercise"] in ("arm_side", "arm_back")
         point = lambda i: points[:, i + leg, :2] * [take["width"], -take["height"]]
         lying = take["exercise"] == "straight_leg_raise"
         face = np.sign(np.median((point(27) - point(11) if lying else (point(31) - point(29)) + 0.5 * (point(25) - point(23)))[:, 0]))
-        hidden = (points[:, [11 + leg, 23 + leg, 25 + leg, 27 + leg], 3] < 0.5).any(1)
+        hidden = (points[:, [i + leg for i in ((11, 13, 15, 23) if arm else (11, 23, 25, 27))], 3] < 0.5).any(1)
         for rep in take["reps"]:
             inside = (time >= rep["start"]) & (time <= rep["end"])
             if inside.sum() < 8 or hidden[inside].mean() > 0.3:                    # плохо видно: такой повтор не берём
                 continue
-            yield dict(joints={joint: point(i)[inside] * [face, 1] for joint, i in zip(NAMES, (11, 23, 25, 27))},
-                       wrong=int(take["label"] != "correct"), kind=take["label"], person=f"our{take['person']}", source="Наши записи",
+            joints = (arm_joints(points[inside], leg, (take["width"], take["height"]), take["exercise"]) if arm
+                      else {joint: point(i)[inside] * [face, 1] for joint, i in zip(NAMES, (11, 23, 25, 27))})
+            yield dict(joints=joints, wrong=int(take["label"] != "correct"), kind=take["label"], person=f"our{take['person']}", source="Наши записи",
                        exercise=exercise[take["exercise"]])
 
 
 def load(exercise):
-    download()
-    ready = [rehab, ui_prmd, squat_camera] if exercise == "squat" else []
+    if exercise == "squat":
+        download()
+    ready = {"squat": [rehab, ui_prmd, squat_camera], "arm_side": [rehab26], "arm_back": [rehab26]}.get(exercise, [])
     return [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]

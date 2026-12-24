@@ -13,6 +13,8 @@ EXERCISES = {
     "squat": dict(main="knee", other=["trunk", "shin"]),
     "seated": dict(main="extend", other=["trunk", "thigh"]),
     "raise": dict(main="leg", other=["trunk", "knee"]),
+    "arm_side": dict(main="arm", other=["trunk", "elbow", "shrug", "head", "reach", "width"]),
+    "arm_back": dict(main="arm_behind", other=["trunk", "elbow", "shrug", "head", "reach", "width"]),
 }
 PARTS = ["bottom", "there", "back"]           # крайняя точка, путь туда, путь обратно
 LEVELS = [0.4, 0.5, 0.6, 0.7, 0.8]            # на каких долях движения сравниваем
@@ -22,12 +24,35 @@ def body_angles(joints):
     """joints: словарь сустав -> кадры x 2. x направлен вперёд (куда смотрит человек), y вверх. Углы в градусах."""
     slope = lambda a, b: np.degrees(np.arctan2((b - a)[:, 0], (b - a)[:, 1]))       # наклон отрезка от вертикали
     level = lambda a, b: np.degrees(np.arctan2((b - a)[:, 1], (b - a)[:, 0]))       # наклон отрезка от горизонтали
+    if "other_shoulder" in joints:
+        return arm_signals(joints, slope)
     hip, knee, ankle = joints["hip"], joints["knee"], joints["ankle"]
-    u, v = hip - knee, ankle - knee
-    cos = (u * v).sum(1) / (np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1) + 1e-9)
-    bend = 180 - np.degrees(np.arccos(np.clip(cos, -1, 1)))
+    bend = bend_at(hip, knee, ankle)
     return {"knee": bend, "extend": 180 - bend, "trunk": slope(hip, joints["shoulder"]), "shin": slope(ankle, knee),
             "thigh": level(hip, knee), "leg": level(hip, ankle)}
+
+
+def bend_at(a, b, c):
+    """Насколько согнут сустав b между a и c. 0 это прямая рука или нога."""
+    u, v = a - b, c - b
+    cos = (u * v).sum(1) / (np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1) + 1e-9)
+    return 180 - np.degrees(np.arccos(np.clip(cos, -1, 1)))
+
+
+def arm_signals(joints, slope):
+    """Упражнения для плеча. Суставы рабочей стороны без приставки, другой стороны с other_.
+    Для руки в сторону x направлен туда, куда идёт рука, для руки назад x направлен вперёд.
+    Длины делим на длину спины (в процентах), чтобы не мешали рост и расстояние до камеры."""
+    shoulder, elbow, wrist = joints["shoulder"], joints["elbow"], joints["wrist"]
+    chest, pelvis = (shoulder + joints["other_shoulder"]) / 2, (joints["hip"] + joints["other_hip"]) / 2
+    back = np.median(np.linalg.norm(chest - pelvis, axis=1)[:3]) / 100
+    down = elbow - shoulder
+    arm = np.degrees(np.arctan2(down[:, 0], -down[:, 1]))                           # 0 рука висит, 90 горизонтально
+    return {"arm": arm, "arm_behind": -arm, "trunk": slope(pelvis, chest), "elbow": bend_at(shoulder, elbow, wrist),
+            "shrug": (joints["ear"] - shoulder)[:, 1] / back,                       # от плеча до уха: меньше, если плечо поднято
+            "head": slope(chest, joints["nose"]),
+            "reach": np.linalg.norm(wrist - shoulder, axis=1) / back,               # короче, если рука ушла к камере или от неё
+            "width": np.abs(shoulder - joints["other_shoulder"])[:, 0] / back}      # ширина плеч: меняется, если повернулся корпус
 
 
 def make_rep(joints, exercise, rest=None):

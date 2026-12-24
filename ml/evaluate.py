@@ -2,6 +2,7 @@
 
     python evaluate.py            приседание
     python evaluate.py --depth    то же, но глубина приседа тоже считается признаком ошибки
+    python evaluate.py arm_side   рука в сторону; arm_back рука назад
     python evaluate.py seated     разгибание сидя, когда появятся свои записи
 """
 import sys, warnings
@@ -24,7 +25,8 @@ def prepare(exercise):
     raw = [rep for rep in load(exercise) if rep["kind"] not in LEFT_TO_RULES]
     wrong, people = np.array([r["wrong"] for r in raw]), np.array([r["person"] for r in raw])
     reps = [make_rep(r["joints"], exercise) for r in raw]
-    return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, people=people, own=own_reps(wrong, people),
+    sessions = np.array([r.get("session", r["person"]) for r in raw])        # образец свой для каждого подхода к камере
+    return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, people=people, own=own_reps(wrong, sessions),
                 source=np.array([r["source"] for r in raw]), kind=np.array([r["kind"] for r in raw]))
 
 
