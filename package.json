@@ -1,0 +1,14 @@
+{
+  "name": "vzlet",
+  "version": "1.0.0",
+  "description": "Упражнения для колена по камере ноутбука",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test",
+    "build": "node tools/build.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}

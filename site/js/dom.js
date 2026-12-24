@@ -1,0 +1,63 @@
+// Помощники для экранов: создать элемент, кнопку, переключатель, открыть страницу.
+// Имена людей вставляем только как текст (el делает это сам), поэтому имя не может сломать страницу.
+import { Store } from "./storage.js";
+
+export const $ = (id) => document.getElementById(id);
+export const LEG = { left: "левая нога", right: "правая нога", both: "обе ноги" };
+
+// el("button", { class: "primary", onclick: f }, "Начать") создаёт элемент со всеми свойствами и детьми
+export function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key === "class") node.className = value;
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+export const button = (text, onclick, kind = "", props = {}) => el("button", { type: "button", class: kind, onclick, ...props }, text);
+
+// 1 повтор, 2 повтора, 5 повторов
+export function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  return `${n} ${a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many}`;
+}
+
+// Кнопки-переключатели, где выбран один вариант
+export function choice(label, options, value, onpick) {
+  const box = el("div", { class: "choice", role: "group", "aria-label": label });
+  const draw = (now) => box.replaceChildren(...options.map(([key, text]) => button(text, () => { draw(key); onpick(key); box.querySelector('[aria-pressed="true"]')?.focus(); }, "", { "aria-pressed": String(key === now) })));
+  draw(value);
+  return box;
+}
+
+// Куда можно перейти. Сами экраны записывает сюда main.js, поэтому файлы экранов не зависят друг от друга
+export const go = {};
+
+// Показывает экран. nav: какой пункт меню подчеркнуть, или null, если меню мешает (например, во время занятия)
+export function show(screen, nav, ...children) {
+  document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
+  const item = (key, text) => button(text, go[key], "", nav === key ? { "aria-current": "page" } : {});
+  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button("Взлёт", go.home, "brand"), el("nav", { "aria-label": "Разделы" }, item("home", "Сегодня"), item("progress", "Прогресс"), item("program", "Программа"), item("people", Store.player.name))]));
+  $("page").replaceChildren(...children.filter(Boolean));
+  if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
+}
+export const heading = (text) => el("h1", { tabindex: "-1" }, text);
+// Обычная страница с заголовком и, если нужно, кнопкой «Назад»
+export function page(title, { nav = null, back = null } = {}, ...children) {
+  show("page", nav, el("div", { class: "sheet" }, el("header", {}, back && el("div", {}, button("Назад", back, "link")), heading(title)), ...children));
+}
+
+export function saveFile(name, text, type) {
+  const link = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+// Страница открыта внутри окна просмотра файлов: там нет камеры и дневник не сохраняется
+export const EMBEDDED = window.self !== window.top;
+export function storageNotice() {
+  if (EMBEDDED) return el("p", { class: "notice" }, "Это окно просмотра. Камера здесь не включится, и дневник может не сохраниться. Скачай файл и открой его двойным щелчком в Chrome.");
+  return Store.broken ? el("p", { class: "notice" }, "Браузер не даёт сохранять дневник. Заниматься можно, но после закрытия вкладки всё забудется.") : null;
+}

@@ -1,0 +1,13 @@
+/* Только то, чего нет в общем css/style.css */
+button:disabled { opacity: .4; cursor: default; }
+.form .check { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; } .form .check input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--ink); }
+.row { justify-content: space-between; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); max-width: 560px; }
+#studio { display: grid; grid-template-columns: 330px 1fr; height: 100vh; } #studio aside { overflow: auto; padding: 18px 20px; } .who { display: flex; justify-content: space-between; align-items: center; }
+#studio section { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+#recordStage { position: relative; min-height: 0; background: var(--ink); overflow: hidden; } #view { width: 100%; height: 100%; object-fit: contain; display: block; }
+#big { position: absolute; left: 24px; top: 14px; font: 900 clamp(90px, 24vh, 240px)/.9 var(--display); color: #fff; text-shadow: 0 0 10px var(--ink); }
+.line { display: flex; gap: 12px; align-items: center; min-height: 110px; padding: 14px 24px; } #message { flex: 1; margin: 0; font: 800 34px/1.05 var(--display); }
+#exercises { display: grid; gap: 6px; margin-bottom: 14px; } #exercises button { text-align: left; } #studio aside [aria-pressed="true"] { background: var(--ink); color: #fff; }
+#tasks button { width: 100%; display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; text-align: left; } #tasks span { font-weight: 500; white-space: nowrap; }
+.recording #recordStage { outline: 8px solid var(--red); outline-offset: -8px; }
+@media (max-width: 860px) { #studio { grid-template-columns: 1fr; height: auto; } #recordStage { height: 56vh; } .line { flex-wrap: wrap; } #message { flex-basis: 100%; } }

@@ -1,0 +1,211 @@
+// Занятие: ведёт человека по упражнениям, связывает камеру, тренера, игру, голос и подсказки на экране.
+import { CONFIG } from "./config.js";
+import { EXERCISES } from "./exercises.js";
+import { Coach } from "./coach.js";
+import { CAMERA_ERRORS, PoseCamera } from "./camera.js";
+import { PracticeBody } from "./practice.js";
+import { GAMES, ShowView } from "./games/index.js";
+import { KneeModel } from "./knee-model.js";
+import { Sound } from "./voice.js";
+import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedDays } from "./storage.js";
+import { $, EMBEDDED, LEG, button, el, go, heading, page, show } from "./dom.js";
+import { drawFigure, figure, fit } from "./live.js";
+import { openResult } from "./screens/session.js";
+
+export const Workout = { active: null };
+export const Practice = new PracticeBody();
+const Camera = new PoseCamera($("video"));
+
+const PROBLEMS = {
+  nobody: ["Не вижу тебя", "Встань или сядь так, чтобы попасть в кадр целиком"],
+  edge: ["Не помещаешься в кадр", "Отодвинь ноутбук, чтобы были видны плечи и стопы"],
+  dim: ["Плохо вижу ногу", "Добавь света и убери то, что её закрывает"],
+  front: ["Повернись боком", "Камера должна видеть тебя сбоку"],
+  otherLeg: ["Развернись", "К камере нужна другая нога"],
+};
+
+export async function startWorkout({ practice, view, pain, only = null }) {
+  const player = Store.player, source = practice ? Practice : Camera, now = new Date();
+  const work = Workout.active = {
+    practice, view, source, plan: todayPlan(player, pain).filter((i) => !only || i.exercise === only), index: 0, coach: null, scene: null, stage: "loading", cue: null, endAt: null,
+    session: { day: Dates.key(now), time: now.toTimeString().slice(0, 5), view, painBefore: pain, painAfter: null, stopped: false, points: 0, items: [] },
+  };
+  Sound.muted = Store.data.muted; Sound.unlock();
+  const bar = el("i");
+  if (!practice) page("Включаю камеру", { back: stopQuietly }, el("p", { class: "lead" }, "Разреши доступ, если браузер спросит. Поставь ноутбук на стол или стул в двух-трёх шагах от себя."), el("div", { class: "loading" }, bar), el("p", { class: "small" }, "В первый раз скачивается модель, которая находит тело на картинке, около 23 МБ. Видео не записывается."));
+  try { await source.start((share) => { bar.style.width = `${share * 100}%`; }); }
+  catch (error) {
+    if (Workout.active !== work) return;
+    source.stop(); Workout.active = null;
+    page("Камера не включилась", { back: go.home }, el("p", { class: "lead" }, EMBEDDED ? "В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome." : CAMERA_ERRORS[error.name] || `Что-то пошло не так: ${error.message || error}`),
+      el("div", { class: "row" }, EMBEDDED ? null : button("Попробовать ещё раз", () => startWorkout({ practice, view, pain, only }), "primary"), button("Посмотреть без камеры", () => startWorkout({ practice: true, view, pain: null, only }))));
+    return;
+  }
+  if (Workout.active !== work) { if (!Workout.active) source.stop(); return; }         // нажали «Назад», пока грузилось
+  beginItem();
+}
+
+function beginItem() {
+  const work = Workout.active, item = work.plan[work.index], ex = EXERCISES[item.exercise], level = levelOf(totalPoints(Store.player)).level;
+  work.coach = new Coach(ex, item, CONFIG, KneeModel);
+  if (work.practice) work.source.use(item.exercise, item.leg);
+  work.scene = work.view === "game" ? new GAMES[item.exercise](level) : new ShowView(item.exercise, item.leg);
+  Object.assign(work, { stage: "play", cue: null, endAt: null, problemSaid: 0, checksKey: null, advised: {} });
+  $("exName").textContent = `${ex.name}${ex.oneLeg ? `, ${LEG[item.leg]}` : ""}`;
+  $("dots").replaceChildren(...Array.from({ length: item.reps }, () => el("i")));
+  $("play").className = item.exercise; showMute();
+  show("play", null);
+  Sound.say(`${ex.name}. ${ex.place}.`, true);
+}
+
+// Вызывается на каждом кадре экрана из main.js
+export function workoutFrame(dt, now) {
+  const work = Workout.active;
+  if (!work || work.stage === "loading") return;
+  const { coach, source } = work;
+  if (source.lost) return finishWorkout(false, "Камера отключилась, поэтому занятие закончилось раньше. То, что уже сделано, сохранено.");
+  if (work.stage === "rest") { source.detect(now); restFrame(dt); return; }
+  if (source.detect(now, CONFIG.detect.maxFps)) {
+    for (const event of coach.update(now / 1000, source.points, source.width, source.height)) { work.scene.onEvent(event); onCoachEvent(event); }
+    drawPreview();
+  }
+  const area = fit($("scene"));
+  if (area && preparing(coach)) drawFigure(area.ctx, area.w, area.h, coach.exercise.id, coach.phase === "trial" ? now / 1000 : 0, coach.side === "right");
+  else if (area) work.scene.draw(area.ctx, area.w, area.h, dt, coach);
+  updateHud(now);
+  if (work.endAt !== null && now > work.endAt) nextItem(false);
+}
+const preparing = (coach) => ["setup", "still", "trial"].includes(coach.phase);
+
+// ---------- что говорит тренер ----------
+function cue(text, note, tone, seconds, say = true) {
+  Workout.active.cue = { text, note, tone, until: performance.now() + seconds * 1000 };
+  if (say) Sound.say(text, true);
+}
+
+function onCoachEvent(event) {
+  const work = Workout.active, { coach } = work, ex = coach.exercise, { type } = event;
+  if (type === "still") Sound.say("Вижу. Замри на секунду", true);
+  if (type === "calibrated") { Sound.play("ready"); Sound.say(ex.trial, true); }
+  if (type === "trialDone") { Sound.play("hit"); cue("Запомнил!", ex.down, "good", 1.8, false); Sound.say(`Запомнил. ${ex.down}`, true); }
+  if (type === "ready") { cue("Начали!", ex.up, "good", 1.4, false); Sound.say(`Начали. ${ex.up}`, true); }
+  if (type === "zone") Sound.play("zone");
+  if (type === "second") Sound.play("tick", coach.holdSeconds - event.left);
+  if (type === "hit") { Sound.play("hit"); if (coach.repsDone < 2) Sound.say(ex.down, true); }
+  if (type === "fail") failed(event, ex);
+  if (type === "again") cue("Ещё раз", ex.up, "", 1.6);
+  if (type === "advice" && !(performance.now() - work.advised[event.key] < 20000)) { work.advised[event.key] = performance.now(); cue(ex.errors[event.key].say, event.late ? "Это совет, повтор засчитан" : "Это совет, повтор засчитается", "warn", 2.4); }
+  if (type === "miss") cue(event.reason === "short" ? ex.short : "Держи чуть дольше", "Этот раз не считаем, попробуй ещё", "warn", 2.2);
+  if (type === "easier") cue("Сделал цель полегче", "Двигайся, как удобно", "good", 2.4);
+  if (type === "rep") {
+    Sound.play("good");
+    if (coach.phase === "done") return;
+    Sound.say(event.count === Math.ceil(coach.targetReps / 2) && coach.targetReps > 4 ? `${event.count}. Половина!` : event.count === coach.targetReps - 1 ? "Последний" : String(event.count));
+  }
+  if (type === "done") {
+    if (coach.enough) { cue("На это упражнение хватит", "Попыток было много, пусть колено отдохнёт", "good", 5); work.endAt = performance.now() + 3600; return; }
+    Sound.play("win"); cue("Готово!", "", "good", 5, false); Sound.say("Готово, молодец", true); work.endAt = performance.now() + 2600;
+  }
+}
+
+// Ошибка: повтор не засчитан. Красная полоса висит, пока нога не вернётся в начало
+function failed({ key, late }, ex) {
+  const text = ex[key] || ex.errors[key].say;
+  Sound.play("fail"); cue(text, late ? "Повтор не засчитан, попробуй ещё раз" : `Повтор не засчитан. ${ex.back}`, "bad", late ? 2.6 : 60, false);
+  Sound.say(`${text}. Не считаю`, true);
+}
+
+function updateHud(now) {
+  const work = Workout.active, { coach } = work, ex = coach.exercise, getReady = preparing(coach);
+  let title, note = "", tone = "";
+  setText("reps", coach.repsDone, $("reps").firstChild); setText("reps", ` из ${coach.targetReps}`, $("reps").lastChild);
+  setText("failed", coach.failedCount ? `Не засчитано с ошибкой: ${coach.failedCount}` : "");
+  [...$("dots").children].forEach((dot, i) => { dot.className = i < coach.repsDone ? "done" : ""; });
+
+  if (work.cue && work.cue.until < now) work.cue = null;
+  if (coach.phase !== "done" && coach.problem && (!getReady || coach.phase === "trial")) {
+    [title, note] = PROBLEMS[coach.problem]; tone = "warn";
+    if (now - work.problemSaid > 8000) { work.problemSaid = now; Sound.say(title); }
+  } else if (getReady) {
+    title = coach.phase === "setup" ? ex.place : coach.phase === "still" ? "Замри на секунду" : ex.trial;
+    note = coach.phase === "setup" ? ex.placeMore : coach.phase === "still" ? "Запоминаю исходное положение" : work.practice ? "Держи пробел, чтобы двигаться. Клавиша E (У) показывает ошибку" : "Так я узнаю, как удобно тебе. Тянуть через боль не нужно";
+    if (coach.phase === "setup" && coach.problem && now - work.problemSaid > 9000) { if (work.problemSaid) Sound.say(PROBLEMS[coach.problem][0]); work.problemSaid = now; }
+  } else if (work.cue) ({ text: title, note, tone } = work.cue);
+  else if (coach.step === "hold") { title = `${ex.hold}: ${Math.ceil(coach.holdSeconds - coach.holdTime)}`; tone = "good"; }
+  else title = coach.step === "back" ? ex.down : ex.up;
+  if (!note && work.practice) note = "Пробел двигает, E (У) показывает ошибку";
+  else if (!note && coach.repsDone === 0 && work.view === "game") note = ex.story;
+  setText("hint", title); setText("note", note); $("prompt").className = tone;
+
+  const checks = getReady && coach.phase !== "trial" ? coach.checks : [], key = checks.map((c) => `${c.ok}${c.text}`).join();
+  if (work.checksKey !== key) { work.checksKey = key; $("checks").replaceChildren(...checks.map((c) => el("li", { class: c.ok ? "ok" : "" }, c.text))); }
+}
+function setText(id, text, node = $(id)) { if (node.textContent !== String(text)) node.textContent = text; }    // иначе экранный диктор читал бы каждый кадр
+
+// Картинка с камеры и нога поверх неё. Место ошибки подсвечено
+function drawPreview() {
+  const { source, coach, practice } = Workout.active, preview = $("preview"), ctx = preview.getContext("2d"), w = source.width, h = source.height;
+  if (!w) return;
+  if (preview.width !== w || preview.height !== h) { preview.width = w; preview.height = h; }
+  ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1);                                        // как в зеркале
+  if (practice) { ctx.fillStyle = "#111736"; ctx.fillRect(0, 0, w, h); } else ctx.drawImage(source.video, 0, 0, w, h);
+  if (source.points && coach.joints) {
+    const chain = ["shoulder", "hip", "knee", "ankle", "heel", "toe"], j = coach.joints, wrong = coach.liveError || coach.mistake, error = wrong && coach.exercise.errors[wrong], bad = error ? error.parts : [];
+    ctx.lineCap = "round"; ctx.lineWidth = w / 60;
+    for (let i = 1; i < chain.length; i += 1) {
+      const here = (bad.includes(chain[i]) && bad.includes(chain[i - 1])) || (bad.length === 2 && bad.includes("hip") && bad.includes("ankle") && i > 1 && i < 4);
+      ctx.strokeStyle = here ? "#ff4a2e" : coach.problem ? "#ffffff" : coach.step === "hold" ? "#ffc21a" : "#5dffb0";
+      ctx.beginPath(); ctx.moveTo(j[chain[i - 1]].x, j[chain[i - 1]].y); ctx.lineTo(j[chain[i]].x, j[chain[i]].y); ctx.stroke();
+    }
+    ctx.fillStyle = "#fff"; for (const name of chain) { ctx.beginPath(); ctx.arc(j[name].x, j[name].y, w / 80, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+  preview.classList.toggle("bad", Boolean(coach.problem || coach.mistake));
+}
+
+// ---------- переходы ----------
+function endItem(skipped) {
+  const work = Workout.active, { coach } = work, item = work.plan[work.index];
+  work.session.items.push({ exercise: item.exercise, leg: item.leg, target: item.reps, reps: coach.repsDone, misses: coach.misses, best: coach.bestAngle, errors: { ...coach.failed }, skipped });
+  work.coach = null;
+}
+
+export function nextItem(skipped) {
+  const work = Workout.active;
+  if (work.coach) endItem(skipped);
+  work.index += 1;
+  if (work.index >= work.plan.length) return finishWorkout(false);
+  const next = work.plan[work.index], ex = EXERCISES[next.exercise], same = work.plan[work.index - 1].exercise === next.exercise;
+  work.stage = "rest"; work.restLeft = CONFIG.restSeconds; work.clock = el("b", { class: "clock", role: "timer" }, String(CONFIG.restSeconds));
+  show("page", null, el("div", { class: `rest ${next.exercise}` },
+    el("div", {}, heading("Отдохни"), work.clock, el("p", { class: "lead" }, same ? `Дальше то же самое, ${LEG[next.leg]}.` : `Дальше: ${ex.name.toLowerCase()}. ${ex.place}. ${ex.placeMore}`),
+      el("div", { class: "row" }, button("Продолжить сейчас", beginItem, "primary"), button("Закончить", () => finishWorkout(false)), button("Больно, стоп", () => finishWorkout(true), "danger"))),
+    figure(next.exercise, next.leg === "right")));
+  Sound.say(same ? "Отдохни. Дальше другая нога" : `Отдохни. Дальше ${ex.name}`, true);
+}
+
+function restFrame(dt) {
+  const work = Workout.active; work.restLeft -= dt;
+  const left = String(Math.max(0, Math.ceil(work.restLeft)));
+  if (work.clock.textContent !== left) work.clock.textContent = left;
+  if (work.restLeft <= 0) beginItem();
+}
+
+export function finishWorkout(stoppedByPain, notice = null) {
+  const work = Workout.active; if (!work) return;
+  if (work.coach) endItem(true);
+  const { session, practice } = work, player = Store.player, finished = session.items.length === work.plan.length && session.items.every((i) => i.reps >= i.target);
+  closeWorkout();
+  session.stopped = stoppedByPain;
+  if (!practice && repsIn(session) + failsIn(session) > 0) {
+    session.points = sessionPoints(session.items, finished, trainedDays(player).includes(session.day));
+    player.sessions.push(session); Store.save();                                              // сохраняем сразу: ответ про боль допишется позже
+  }
+  openResult(session, { practice, finished, notice });
+}
+
+function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Sound.hush(); }
+function stopQuietly() { closeWorkout(); go.home(); }
+
+export function showMute() { $("mute").textContent = Sound.muted ? "Включить звук" : "Без звука"; }
+export function toggleMute() { Sound.muted = Store.data.muted = !Sound.muted; if (Sound.muted) Sound.hush(); Store.save(); showMute(); }

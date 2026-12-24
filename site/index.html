@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Страница может скачивать только свои файлы и ничего никуда не отправляет: видео и дневник остаются на компьютере -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:; form-action 'none'">
+<title>Взлёт: упражнения для колена</title>
+<meta name="description" content="Упражнения для колена, в которых ты управляешь игрой ногой. Камера видит движение, тренер считает повторы и говорит, что исправить.">
+<meta name="theme-color" content="#111736">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="top"></header>
+<main id="page"></main>
+
+<section id="play" hidden>
+  <div id="stage"><canvas id="scene" aria-hidden="true"></canvas></div>
+  <aside id="side">
+    <canvas id="preview" role="img" aria-label="Что видит камера"></canvas>
+    <div id="score">
+      <p id="exName"></p>
+      <p id="reps"><b></b><span></span></p>
+      <div id="dots" aria-hidden="true"></div>
+      <p id="failed"></p>
+    </div>
+    <div id="controls">
+      <button type="button" id="pain" class="danger">Больно, стоп</button>
+      <button type="button" id="skip">Пропустить</button>
+      <button type="button" id="quit">Закончить</button>
+      <button type="button" id="mute"></button>
+    </div>
+  </aside>
+  <div id="prompt">
+    <div role="status"><strong id="hint"></strong><span id="note"></span></div>
+    <ul id="checks"></ul>
+  </div>
+</section>
+<video id="video" playsinline muted></video>
+
+<noscript>Для работы нужен JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:; form-action 'none'">
+<title>Запись повторов для обучения модели</title>
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="record.css">
+</head>
+<body>
+<video id="video" playsinline muted></video>
+
+<main id="setup" class="sheet">
+  <h1>Запись повторов</h1>
+  <p class="lead">Здесь мы собираем примеры правильных движений и ошибок, чтобы обучить модель. Сохраняются только 33 точки тела. Видео не записывается.</p>
+  <div class="form">
+    <label for="person">Номер человека</label>
+    <input id="person" type="number" min="1" max="99" autocomplete="off" placeholder="1">
+    <p class="small">Вместо имени. У одного человека всегда один и тот же номер.</p>
+    <p class="legend0">Какая нога ближе к камере</p>
+    <div class="choice" role="group" aria-label="Какая нога ближе к камере"><button type="button" data-leg="left">Левая</button><button type="button" data-leg="right">Правая</button></div>
+    <label class="check"><input type="checkbox" id="healthy"> Колени здоровы, сейчас ничего не болит</label>
+    <label class="check"><input type="checkbox" id="consent"> Человек согласен на запись точек тела. Если ему нет 18, согласны и родители</label>
+    <button type="button" id="open" class="primary" disabled>Включить камеру</button>
+  </div>
+  <p id="setupStatus" role="status"></p>
+  <div id="saved"></div>
+</main>
+
+<div id="studio" hidden>
+  <aside>
+    <p class="who"><strong id="who"></strong> <button type="button" id="back" class="link">Закончить</button></p>
+    <div id="exercises" role="group" aria-label="Упражнение"></div>
+    <p id="setupHint" class="small"></p>
+    <ol id="tasks"></ol>
+  </aside>
+  <section>
+    <div id="recordStage"><canvas id="view"></canvas><div id="big" aria-hidden="true"></div></div>
+    <div class="line"><p id="message" role="status"></p>
+      <button type="button" id="record" class="primary">Начать</button>
+      <button type="button" id="keep" class="primary" hidden>Оставить</button>
+      <button type="button" id="redo" hidden>Переснять</button></div>
+  </section>
+</div>
+<script type="module" src="recorder.js"></script>
+</body>
+</html>
