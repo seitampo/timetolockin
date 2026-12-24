@@ -7,7 +7,8 @@
 // astray(a, part)    необязательно: человек начал движение, которого не видно по главному числу
 // minRange, cap      самое маленькое движение, которое считаем, и самая высокая цель, которую ставим
 // errors             ошибки. test(a, rest, top, part) сравнивает углы сейчас, в исходном положении и в пробном повторе.
-//                    Повтор с ошибкой не засчитывается. soft: только совет, повтор засчитывается
+//                    Повтор с ошибкой не засчитывается. soft: по правилу только совет, повтор засчитывается
+//                    unsure: камера видит эту ошибку плохо, поэтому всегда только совет, даже если уверена модель
 //                    Если test нет, эту ошибку замечает только наша модель после повтора
 //                    parts: какие точки подсветить на картинке с камеры
 // causes             как ответы нашей модели называются среди ошибок
@@ -82,7 +83,7 @@ export const EXERCISES = {
     errors: {
       lean_away: { say: "Не наклоняй корпус", name: "наклонил корпус", parts: ["shoulder", "hip", "other_shoulder", "other_hip"], test: (a, rest) => Math.abs(a.trunk - rest.trunk) > 11 },
       elbow_bend: { say: "Выпрями локоть", name: "согнул локоть", parts: ["shoulder", "elbow", "wrist"], test: (a, rest) => a.elbow > 40 && a.elbow - rest.elbow > 20 },
-      shrug: { say: "Опусти плечо от уха", name: "поднял плечо к уху", parts: ["shoulder", "other_shoulder"], test: (a, rest, top) => extraShrug(a, rest, top) > 8 },
+      shrug: { soft: true, unsure: true, say: "Опусти плечо от уха", name: "поднял плечо к уху", parts: ["shoulder", "other_shoulder"], test: (a, rest, top) => extraShrug(a, rest, top) > 8 },
       too_high: { soft: true, say: "Выше плеча не нужно", name: "поднял выше плеча", parts: ["shoulder", "elbow"], test: (a) => a.arm > 115 },
       head_tilt: { say: "Держи голову ровно", name: "наклонил голову", parts: ["shoulder", "other_shoulder"] },
       reach: { say: "Веди руку в сторону, не вперёд", name: "увёл руку вперёд", parts: ["shoulder", "elbow", "wrist"] },
@@ -101,7 +102,7 @@ export const EXERCISES = {
     errors: {
       lean_forward: { say: "Не наклоняйся вперёд", name: "наклонился вперёд", parts: ["shoulder", "hip"], test: (a, rest) => a.trunk - rest.trunk > 12 },
       elbow_bend: { say: "Выпрями локоть", name: "согнул локоть", parts: ["shoulder", "elbow", "wrist"], test: (a, rest) => a.elbow > 40 && a.elbow - rest.elbow > 20 },
-      shrug: { say: "Опусти плечо от уха", name: "поднял плечо к уху", parts: ["shoulder", "ear"] },
+      shrug: { unsure: true, say: "Опусти плечо от уха", name: "поднял плечо к уху", parts: ["shoulder", "ear"] },
       reach: { say: "Веди руку назад, не вбок", name: "увёл руку вбок", parts: ["shoulder", "elbow", "wrist"] },
       turn: { say: "Не поворачивай корпус", name: "повернул корпус", parts: ["shoulder", "hip"] },
     },

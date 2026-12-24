@@ -43,13 +43,17 @@ test("просто сидит и дрожит: повторов нет", () => {
 });
 
 const SLIPS = [["seated", { lean: 25 }, "lean_back"], ["seated", { hipLift: 22 }, "hip_lift"], ["raise", { knee: 40 }, "knee_bend"], ["squat", { lean: 34 }, "lean_forward"], ["squat", { heel: 28 }, "heels_up"],
-  ["arm_side", { lean: 18 }, "lean_away"], ["arm_side", { elbow: 50 }, "elbow_bend"], ["arm_side", { shrug: 20 }, "shrug"], ["arm_back", { lean: 20 }, "lean_forward"], ["arm_back", { elbow: 50 }, "elbow_bend"],
+  ["arm_side", { lean: 18 }, "lean_away"], ["arm_side", { elbow: 50 }, "elbow_bend"], ["arm_back", { lean: 20 }, "lean_forward"], ["arm_back", { elbow: 50 }, "elbow_bend"],
   ["fist", { finger: 1 }, "finger_out"], ["fist", { tilt: 40 }, "wrist_tilt"], ["pinch", { wrong: 1 }, "other_finger"], ["pinch", { tilt: 40 }, "wrist_tilt"]];
 for (const [id, slip, key] of SLIPS) test(`${id}: ошибка ${key} не засчитывается, следующий хороший повтор засчитывается`, () => {
   const wrong = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0, slip], [0.6, 0]]);
   assert.equal(wrong.coach.reps.length, 0); assert.deepEqual(wrong.coach.failed, { [key]: 1 }); assert.ok(!wrong.types.includes("hit"));
   const { coach } = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0, slip], [0.6, 0], ...good]);
   assert.equal(coach.reps.length, 1); assert.equal(coach.misses, 0);
+});
+test("плечо к уху: камера видит это плохо, поэтому совет, а повтор засчитан", () => {
+  const s = { shrug: 20 }, { coach, events } = play("arm_side", [...start, [1, 1, s], [1.4, 1, s], [1, 0, s], [0.6, 0]]);
+  assert.equal(coach.reps.length, 1); assert.equal(coach.failedCount, 0); assert.ok(events.some((e) => e.type === "advice" && e.key === "shrug"));
 });
 test("касания: пальцы идут по кругу, каждый до касания", () => {
   const rounds = Array(5).fill(good).flat(), order = [], coach = new Coach(EXERCISES.pinch, { reps: 5, hold: 1, leg: "right" }, CONFIG);

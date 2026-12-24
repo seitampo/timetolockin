@@ -253,7 +253,7 @@ export class Coach {
     // sure: почти уверена, повтор не засчитываем. wrong: похоже на ошибку, но бывает и зря, поэтому только совет.
     if (!wrong && this.judge) {
       const answer = this.judge.look({ points: attempt.points, face: this.face, rest: this.restValue }), key = this.exercise.causes[answer.cause];
-      if (key && answer.sure) wrong = key;                                  // key пустой, если такой причины среди наших ошибок нет
+      if (key && answer.sure && !this.exercise.errors[key].unsure) wrong = key;   // key пустой, если такой причины среди наших ошибок нет
       else if (key && answer.wrong) advice = key;
     }
     if (wrong) {
