@@ -1,0 +1,124 @@
+// Запуск всех тестов: node --test
+import test from "node:test";
+import assert from "node:assert";
+import { CONFIG } from "../site/js/config.js";
+import { EXERCISES } from "../site/js/exercises.js";
+import { Coach } from "../site/js/coach.js";
+import { KneeModel } from "../site/js/knee-model.js";
+import { mannequinPoints } from "../site/js/mannequin.js";
+import { check } from "./people.js";
+
+const FPS = 25;
+// Человечек выполняет сценарий. steps: [секунды, куда прийти p, ошибка]. p между шагами меняется плавно.
+function play(exercise, steps, { reps = 3, hold = 1, leg = "right", noise = 0, change, model = null } = {}) {
+  const coach = new Coach(EXERCISES[exercise], { reps, hold, leg }, CONFIG, model), events = [];
+  let p = 0, frame = 0;
+  for (const [seconds, target, slip = {}] of steps) {
+    const from = p, count = Math.round(seconds * FPS);
+    for (let i = 1; i <= count; i += 1) {
+      p = from + ((target - from) * i) / count; frame += 1;
+      let points = mannequinPoints(exercise, p, leg, slip);
+      if (noise) points = points.map((q, n) => ({ ...q, x: q.x + Math.sin(frame * 1.7 + n) * noise, y: q.y + Math.cos(frame * 2.3 + n) * noise }));
+      if (change) points = change(points, frame / FPS);
+      events.push(...coach.update(frame / FPS, points, 640, 480));
+    }
+  }
+  return { coach, events, types: events.map((e) => e.type) };
+}
+const start = [[2, 0], [1, 1], [1, 1], [1, 0], [0.6, 0]];          // замер, пробный повтор, вернулся
+const good = [[1, 1], [1.4, 1], [1, 0], [0.6, 0]];
+const names = Object.keys(EXERCISES);
+
+for (const id of names) for (const leg of ["left", "right"]) {
+  test(`${id}, ${leg}: три чистых повтора`, () => {
+    const { coach } = play(id, [...start, ...good, ...good, ...good], { leg });
+    assert.equal(coach.phase, "done"); assert.equal(coach.reps.length, 3); assert.equal(coach.failedCount, 0);
+  });
+}
+test("дрожание точек не мешает считать", () => {
+  for (const id of names) { const { coach } = play(id, [...start, ...good, ...good, ...good], { noise: 0.004 }); assert.equal(coach.reps.length, 3, id); }
+});
+test("просто сидит и дрожит: повторов нет", () => {
+  for (const id of names) assert.equal(play(id, [...start, [20, 0]], { noise: 0.005 }).coach.reps.length, 0, id);
+});
+
+const SLIPS = [["seated", { lean: 25 }, "lean_back"], ["seated", { hipLift: 22 }, "hip_lift"], ["raise", { knee: 40 }, "knee_bend"], ["squat", { lean: 34 }, "lean_forward"], ["squat", { heel: 28 }, "heels_up"]];
+for (const [id, slip, key] of SLIPS) test(`${id}: ошибка ${key} не засчитывается, следующий хороший повтор засчитывается`, () => {
+  const wrong = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0], [0.6, 0]]);
+  assert.equal(wrong.coach.reps.length, 0); assert.deepEqual(wrong.coach.failed, { [key]: 1 }); assert.ok(!wrong.types.includes("hit"));
+  const { coach } = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0], [0.6, 0], ...good]);
+  assert.equal(coach.reps.length, 1); assert.equal(coach.misses, 0);
+});
+test("после ошибки удержание сбрасывается, пока нога не вернётся", () => {
+  const { coach } = play("seated", [...start, [1, 1], [0.6, 1], [0.5, 1, { lean: 25 }], [2, 1]], { hold: 2 });
+  assert.equal(coach.mistake, "lean_back"); assert.equal(coach.holdProgress, 0); assert.equal(coach.step, "back");
+});
+test("рывок вверх и падение вниз не засчитываются", () => {
+  const { coach } = play("seated", [...start, [0.12, 1], [1.4, 1], [1, 0], [0.6, 0], [1, 1], [1.4, 1], [0.1, 0], [0.8, 0]]);
+  assert.deepEqual(coach.failed, { fast: 1, drop: 1 }); assert.equal(coach.reps.length, 0);
+});
+test("совет не портит повтор: слишком высоко поднятая нога засчитывается", () => {
+  const { coach, types } = play("raise", [...start, [1.5, 1.7], [1.4, 1.7], [1.5, 0], [0.6, 0]]);
+  assert.equal(coach.reps.length, 1); assert.ok(types.includes("advice"));
+});
+test("много ошибок подряд: упражнение заканчивается, чтобы не перегрузить колено", () => {
+  const slip = { lean: 25 }, wrong = [[1, 1, slip], [1.4, 1, slip], [1, 0], [0.6, 0]];
+  const { coach } = play("seated", [...start, ...Array(6).fill(wrong).flat()]);
+  assert.equal(coach.phase, "done"); assert.equal(coach.enough, true); assert.equal(coach.reps.length, 0);
+});
+test("не дошёл или рано опустил: не считаем, после трёх раз цель легче", () => {
+  const short = [[1, 0.6], [0.5, 0.6], [1, 0], [0.6, 0]];
+  const { coach, types } = play("seated", [...start, ...short, ...short, ...short]);
+  assert.equal(coach.reps.length, 0); assert.equal(coach.misses, 3); assert.ok(types.includes("easier"));
+  const early = play("seated", [...start, [1, 1], [0.8, 1], [1, 0], [0.6, 0]], { hold: 3 });
+  assert.equal(early.events.find((e) => e.type === "miss").reason, "hold");
+});
+test("цель личная: кто выпрямляет ногу наполовину, тоже занимается", () => {
+  const half = [[1, 0.5], [1.4, 0.5], [1, 0], [0.6, 0]];
+  assert.equal(play("seated", [[2, 0], ...half, ...half, ...half, ...half]).coach.phase, "done");
+});
+test("цель не выше предела упражнения", () => {
+  const { coach } = play("raise", [[2, 0], [1.5, 1.6], [1, 1.6], [1.5, 0]]);
+  assert.equal(coach.range, EXERCISES.raise.cap);
+});
+test("стоит лицом, ушёл из кадра, не та нога: занятие не начинается и причина названа", () => {
+  const front = play("squat", [[3, 0]], { change: (pts) => { const q = [...pts]; q[11] = { ...q[11], x: q[11].x + 0.1 }; q[12] = { ...q[12], x: q[12].x - 0.1 }; return q; } });
+  assert.equal(front.coach.problem, "front");
+  assert.equal(play("seated", [[3, 0]], { change: () => null }).coach.problem, "nobody");
+  assert.equal(play("seated", [[3, 0]], { change: (pts) => pts.map((q) => ({ ...q, y: q.y + 0.4 })) }).coach.problem, "edge");
+  const coach = new Coach(EXERCISES.seated, { reps: 3, hold: 1, leg: "left" }, CONFIG);
+  for (let i = 0; i < 75; i += 1) coach.update(i / FPS, mannequinPoints("seated", 0, "right"), 640, 480);
+  assert.equal(coach.problem, "otherLeg");
+});
+test("пропал из кадра посреди повтора: пауза, повтор не засчитан и не наказан", () => {
+  const { coach } = play("seated", [...start, [1, 1], [2, 1], [1, 0], [0.6, 0], ...good], { hold: 1.5, change: (pts, t) => (t > 7 && t < 9 ? null : pts) });
+  assert.equal(coach.misses, 0); assert.equal(coach.problem, null); assert.ok(coach.reps.length <= 1);
+});
+test("пропал из кадра и сел чуть иначе: счёт продолжается", () => {
+  const rep = [[1.2, 1], [1.8, 1], [1.2, 0.35], [1.2, 0.35]];
+  const { coach } = play("seated", [...start, ...good, [2, 0.35], [3.5, 0.35], ...rep, ...rep], { hold: 1, reps: 9, change: (pts, t) => (t > 11 && t < 13 ? null : pts) });
+  assert.equal(coach.misses, 0); assert.equal(coach.reps.length, 3);
+});
+test("движения 27 реальных людей: засчитан каждый повтор", () => {
+  for (const id of ["seated", "raise"]) { const t = check(id); assert.equal(t.people.size, 27); assert.deepEqual(t.wrong, [], id); }
+});
+
+const bent = (lean) => [[1, 1, { lean }], [1.4, 1, { lean }], [1, 0, { lean }], [0.6, 0]];
+test("модель: одинаковые хорошие приседания засчитаны без замечаний", () => {
+  const { coach, types } = play("squat", [...start, ...good, ...good, ...good], { noise: 0.002, model: KneeModel });
+  assert.equal(coach.reps.length, 3); assert.ok(!types.includes("advice"));
+});
+test("модель замечает наклон, который простое правило пропускает", () => {
+  const steps = [...start, ...good, ...good, ...bent(17)];
+  assert.equal(play("squat", steps).coach.reps.length, 3);                       // без модели засчитали все три
+  const { coach } = play("squat", steps, { model: KneeModel });
+  assert.equal(coach.reps.length, 2); assert.deepEqual(coach.failed, { lean_forward: 1 });
+});
+test("модель сомневается: повтор засчитан, но совет дан", () => {
+  const found = [6, 8, 10, 12, 14].map((lean) => play("squat", [...start, ...good, ...good, ...bent(lean), ...good], { reps: 9, model: KneeModel }))
+    .find(({ coach, events }) => coach.failedCount === 0 && events.some((e) => e.type === "advice" && e.late && e.key === "lean_forward"));
+  assert.ok(found); assert.equal(found.coach.reps.length, 4);
+});
+test("для сидя и лёжа модели пока нет, работают правила", () => {
+  for (const id of ["seated", "raise"]) assert.equal(new Coach(EXERCISES[id], { reps: 3, hold: 1, leg: "right" }, CONFIG, KneeModel).judge, null);
+});
