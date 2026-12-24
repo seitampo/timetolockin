@@ -4,7 +4,7 @@
 person, source, exercise. Свои записи со страницы съёмки (koleno_P01.json) кладём в папку recordings,
 они читаются вместе с остальными, ничего менять не нужно.
 """
-import glob, hashlib, io, json, os, pathlib, re, urllib.request, zipfile
+import glob, hashlib, io, json, os, pathlib, pickle, re, urllib.request, zipfile
 import numpy as np, pandas as pd
 
 HERE = pathlib.Path(__file__).parent
@@ -90,6 +90,36 @@ def squat_camera():
         kind = {"Standard": "correct", "Shallow": "short", "GM": "lean_forward"}[name[2]]
         yield dict(joints={joint: point(i) * [face, 1] for joint, i in zip(NAMES, (11, 23, 25, 27))}, wrong=int(kind != "correct"),
                    kind=kind, person=f"camera{name[1]}", source="Камера", exercise="squat")
+
+
+class OnlyLists(pickle.Unpickler):
+    """Файл с подписями чужой, поэтому читаем из него только списки и строки, запустить код он не сможет."""
+    def find_class(self, module, name): raise pickle.UnpicklingError(f"В файле есть лишнее: {module}.{name}")
+
+
+def execheck():
+    """ExeCheck: 7 человек, по 5 верных и 5 неверных приседаний, Azure Kinect. Ошибка: колени сведены внутрь.
+    Лицензия не указана, поэтому не обучаем на нём, а только проверяем готовую модель (check.py).
+    Скачивается вручную: ссылка processed dataset на github.com/EvenGu/ExeChecker, папку xsub_v6 положить в data/execheck."""
+    joint = {"shoulder": (4, 7), "hip": (10, 13), "knee": (11, 14), "ankle": (12, 15)}
+    reps = []
+    for part in ("train", "val"):
+        folder = DATA / "execheck" / "xsub_v6"
+        with open(folder / f"seg_label_{part}.pkl", "rb") as file:
+            names, _ = OnlyLists(file).load()
+        reps += zip(names, np.load(folder / f"seg_data_joint_{part}.npy", mmap_mode="r"))
+    reps = [(*name.split("-"), points) for name, points in reps]
+    for person, exercise, label, _, points in sorted(reps, key=lambda r: (r[0], r[2] != "correct", r[3])):
+        if exercise != "squat" or person.startswith("m"):                          # m это зеркальные копии тех же людей
+            continue
+        points = np.array(points[..., 0], float).transpose(1, 2, 0)                # кадры x суставы x 3, y вниз
+        points = points[np.abs(points).sum((1, 2)) > 0]                            # конец дополнен нулями
+        middle = {name: points[:, pair].mean(1) for name, pair in joint.items()}
+        across = (points[:, 10] - points[:, 13]).mean(0) * [1, 0, 1]
+        forward = np.cross(across / np.linalg.norm(across), [0, 1, 0])
+        forward *= -np.sign(forward[2])                                            # все стоят лицом к камере
+        yield dict(joints={name: np.c_[p @ forward, -p[:, 1]] for name, p in middle.items()}, wrong=int(label != "correct"),
+                   kind="correct" if label == "correct" else "wrong", person=f"exe{person}", source="ExeCheck", exercise="squat")
 
 
 def recordings(folder=HERE / "recordings"):
