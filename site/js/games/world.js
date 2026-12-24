@@ -5,6 +5,10 @@ const WORLDS = {
   seated: { skyTop: "#ffc21a", skyLow: "#ffe27a", sun: "#fff6d2", far: "#ff9f2e", mid: "#f47a1f", near: "#d9541a", cloud: "#fffaf0", cloudShade: "#ffe3b0" },
   raise: { skyTop: "#2f6df6", skyLow: "#9ed4ff", sun: "#eaf6ff", far: "#6ea8f5", mid: "#3f7be6", near: "#17318f", water: "#1b3fb8", waterLow: "#0f2470", cloud: "#ffffff", cloudShade: "#d3e8ff" },
   squat: { skyTop: "#0c8f62", skyLow: "#5fd08a", sun: "#d8ffc2", far: "#2fae73", mid: "#0f7f57", near: "#075b42", water: "#0a6b5c", waterLow: "#043b3a", cloud: "#c9f7bd", cloudShade: "#93df9f" },
+  arm_side: { skyTop: "#ff7fa8", skyLow: "#ffd9c2", sun: "#fff3d6", far: "#f0729c", mid: "#c94f86", near: "#8c2f68", water: "#d9487f", waterLow: "#7d2160", cloud: "#fff4f4", cloudShade: "#ffc9d2" },
+  arm_back: { skyTop: "#7a45e0", skyLow: "#d9a8ff", sun: "#ffe9b8", far: "#9a63ea", mid: "#6a37c8", near: "#3d1c8a", cloud: "#f3e6ff", cloudShade: "#cfaef7" },
+  fist: { skyTop: "#12b3c7", skyLow: "#a5f0e4", sun: "#fff7c9", far: "#38c6d0", mid: "#0f97ab", near: "#0a6d85", water: "#0e9fb5", waterLow: "#08718a", cloud: "#f2fffb", cloudShade: "#bfeee6" },
+  pinch: { skyTop: "#ff8a2b", skyLow: "#ffd889", sun: "#fff2cc", far: "#f5742a", mid: "#d4531d", near: "#8f3112", cloud: "#fff6e6", cloudShade: "#ffd7a3" },
 };
 // Каждый уровень меняет время суток или погоду: все цвета мира смешиваются с одним общим.
 // Розовый и рыжий с зелёным дают грязно-серый, поэтому для болота у таких мест свои цвета (squat)

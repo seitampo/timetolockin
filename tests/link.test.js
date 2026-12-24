@@ -17,8 +17,14 @@ test("кадр упаковывается и распаковывается, в�
   frame.points.forEach((q, i) => assert.ok(Math.abs(q.x - points[i].x) < 1e-4 && Math.abs(q.y - points[i].y) < 1e-4));
   assert.equal(unpackFrame(packFrame(5, null, 640, 480)).points, null);
 });
+test("кисть: 21 точка с глубиной доходит, кадр другой модели экран не принимает", () => {
+  const hand = mannequinPoints("fist", 1, "right"), frame = unpackFrame(JSON.parse(JSON.stringify(packFrame(5, hand, 640, 480, "hand"))));
+  assert.equal(frame.points.length, 21); frame.points.forEach((q, i) => assert.ok(Math.abs(q.z - hand[i].z) < 1e-4 && q.visibility === 1));
+  const c = camera(); c.kind = "hand"; c.receive(packFrame(100, points, 640, 480), 5000); c.detect(5050); assert.equal(c.points, null); assert.equal(c.ready, false);
+  c.receive(packFrame(200, hand, 640, 480, "hand"), 5100); assert.ok(c.detect(5101)); assert.equal(c.points.length, 21);
+});
 test("чужое сообщение не ломает экран", () => {
-  for (const bad of [null, 5, "x", {}, { t: 1, w: 0, h: 0, p: null }, { t: 1, w: 640, h: 480, p: [1, 2] }, { t: 1, w: 640, h: 480, p: Array(99).fill("a") }]) assert.equal(unpackFrame(bad), null);
+  for (const bad of [null, 5, "x", {}, { t: 1, w: 0, h: 0, k: "pose", p: null }, { t: 1, w: 640, h: 480, p: null }, { t: 1, w: 640, h: 480, k: "pose", p: [1, 2] }, { t: 1, w: 640, h: 480, k: "hand", p: Array(99).fill(0) }, { t: 1, w: 640, h: 480, k: "pose", p: Array(99).fill("a") }]) assert.equal(unpackFrame(bad), null);
 });
 test("опоздавший кадр выбрасывается, время идёт только вперёд", () => {
   const c = camera(); c.receive(packFrame(100, points, 640, 480), 5000); assert.ok(c.detect(5001)); const first = c.time;

@@ -1,4 +1,4 @@
-// Тренер. Получает точки тела кадр за кадром, считает повторы и замечает ошибки.
+// Тренер. Получает точки тела или кисти кадр за кадром, считает повторы и замечает ошибки.
 // Здесь нет камеры, экрана и звука: только числа на входе и события на выходе, поэтому его легко проверять тестами.
 //
 // Этапы (phase):
@@ -7,20 +7,24 @@
 //   trial   пробный повтор: запоминаем, докуда человеку удобно двигаться
 //   work    повторы
 //   done    все повторы сделаны
-// Внутри work есть step: "down" нога внизу, "up" идёт вверх, "hold" удержание, "back" пора опускать.
+// Внутри work есть step: "down" исходное положение, "up" идёт вверх, "hold" удержание, "back" пора опускать.
 
-import { median, sideJoints, facing, nearSide, bodyAngles, frontness } from "./geometry.js";
+import { median, nearSide } from "./geometry.js";
+import { BODIES } from "./bodies.js";
 
 export class Coach {
   constructor(exercise, { reps, hold, leg }, config, model = null) {
     this.exercise = exercise; this.targetReps = reps; this.holdSeconds = hold; this.leg = leg;
-    this.set = config.detect;
+    this.body = BODIES[exercise.body];
+    this.set = { ...config.detect, ...exercise.detect };
     this.judge = model ? model.start(exercise.id) : null;     // наша обученная модель, null если для упражнения её нет
     this.phase = "setup"; this.step = "down";
     this.side = leg; this.face = 1;
     this.angles = null;          // сглаженные углы сейчас
     this.rest = null;            // углы в исходном положении
-    this.range = null;           // личный размах движения в градусах
+    this.top = null;             // углы в пробном повторе
+    this.range = null;           // личный размах движения
+    this.goal = null;            // докуда двигаться: исходное положение плюс размах
     this.progress = 0;           // 0 исходное положение, 1 личная цель
     this.reps = [];              // засчитанные повторы
     this.failed = {};            // незасчитанные из-за ошибки: { lean_back: 2 }
@@ -36,12 +40,13 @@ export class Coach {
   }
 
   get repsDone() { return this.reps.length; }
+  get part() { return this.exercise.parts ? this.reps.length % this.exercise.parts.length : 0; }   // какой палец сейчас работает
   get failedCount() { return Object.values(this.failed).reduce((a, b) => a + b, 0); }
   get mistake() { return this.attempt ? this.attempt.failed : null; }   // ошибка, из-за которой этот повтор уже не засчитают
   get holdProgress() { return this.mistake ? 0 : this.step === "back" ? 1 : Math.min(1, this.holdTime / this.holdSeconds); }
   get bestAngle() { return this.reps.length ? Math.round(median(this.reps.map((rep) => rep.peak))) : null; }
 
-  // time в секундах, points это 33 точки MediaPipe или null, width и height это размер кадра.
+  // time в секундах, points это точки MediaPipe (33 тела или 21 кисти) или null, width и height это размер кадра.
   // Возвращает события кадра: [{ type: "rep", ... }, ...]
   update(time, points, width, height) {
     const events = [], dt = this.time === null ? 0 : Math.min(0.5, time - this.time);
@@ -62,36 +67,34 @@ export class Coach {
 
   // ---------- что видно в кадре ----------
   _look(points, width, height) {
-    const { minVisibility, edge, sideView } = this.set, ex = this.exercise;
+    const { minVisibility, edge } = this.set, { exercise: ex, body } = this;
     if (!points) { this.checks = this._checkList(false, false, false); return { problem: "nobody" }; }
 
     // В приседе работают обе ноги, поэтому берём ту, что ближе к камере
-    let joints = sideJoints(points, this.side, width, height);
+    let joints = body.joints(points, this.side, width, height);
     if (this.phase === "setup") {
-      this.face = facing(joints, ex.lying);
-      if (!ex.oneLeg) { this.side = nearSide(this.face); joints = sideJoints(points, this.side, width, height); }
+      this.face = body.face(joints, ex.lying);
+      if (!ex.oneSide) { this.side = nearSide(this.face); joints = body.joints(points, this.side, width, height); }
     }
     this.joints = joints;
-    const need = ["shoulder", "hip", "knee", "ankle", "heel", "toe"].map((name) => joints[name]);
+    const need = body.need.map((name) => joints[name]);
     const cut = need.some((p) => p.x < width * edge || p.x > width * (1 - edge) || p.y < height * edge || p.y > height * (1 - edge));
-    const dim = need.slice(0, 4).some((p) => p.visibility < minVisibility);
-    const angles = bodyAngles(joints, this.face);
-    const sideways = frontness(points, joints, width, height) < sideView;
-    const rightLeg = !ex.oneLeg || nearSide(this.face) === this.leg;
+    const dim = body.sure.some((name) => joints[name].visibility < minVisibility);
+    const angles = body.angles(joints, this.face);
+    const turned = this.phase === "setup" ? body.turned(joints, this.face, { points, width, height, set: this.set, oneSide: ex.oneSide, leg: this.leg }) : null;
 
-    if (this.phase === "setup") this.checks = this._checkList(!cut && !dim, sideways && rightLeg, ex.ready(angles), sideways && !rightLeg);
+    if (this.phase === "setup") this.checks = this._checkList(!cut && !dim, !turned, ex.ready(angles), turned === "otherSide");
     if (cut) return { problem: "edge" };
     if (dim) return { problem: "dim" };
-    if (this.phase === "setup" && !sideways) return { problem: "front" };
-    if (this.phase === "setup" && !rightLeg) return { problem: "otherLeg" };
+    if (turned) return { problem: turned };
     return { angles };
   }
 
-  _checkList(visible, side, pose, turned) {
+  _checkList(visible, view, pose, otherSide) {
     return [
-      { ok: visible, text: "Вижу тебя от плеч до стоп" },
-      { ok: visible && side, text: turned ? "Развернись: к камере нужна другая нога" : "Ты боком к камере" },
-      { ok: visible && side && pose, text: { seated: "Сидишь, колено согнуто", raise: "Лежишь, нога вытянута", squat: "Стоишь прямо" }[this.exercise.id] },
+      { ok: visible, text: this.body.seen },
+      { ok: visible && view, text: otherSide ? this.body.other : this.body.view },
+      { ok: visible && view && pose, text: this.exercise.pose },
     ];
   }
 
@@ -101,7 +104,7 @@ export class Coach {
     if (this.problem !== problem) events.push({ type: "problem", problem });
     this.problem = problem;
     this.window = []; this.errorTime = {}; this.liveError = null;
-    if (this.phase === "work") { this.step = "back"; this.attempt = null; this.holdTime = 0; this.away = true;   // недоделанный повтор не ругаем, ждём, пока нога вернётся
+    if (this.phase === "work") { this.step = "back"; this.attempt = null; this.holdTime = 0; this.away = true;   // недоделанный повтор не ругаем, ждём возвращения
       if (this.judge) this.judge.forget();                                              // камеру могли сдвинуть: личный образец модели берём заново
     }
     if (this.phase === "still") this.phase = "setup";
@@ -114,7 +117,7 @@ export class Coach {
     const next = {};
     for (const key of Object.keys(raw)) next[key] = this.angles ? this.angles[key] + turn(raw[key] - this.angles[key]) * k : raw[key];
     this.angles = next;
-    this.value = this.exercise.measure(next);
+    this.value = this.exercise.measure(next, this.part);
     this.window.push({ time: this.time, value: this.value, angles: next });
     while (this.time - this.window[0].time > this.set.stillSeconds + 0.1) this.window.shift();
   }
@@ -140,7 +143,7 @@ export class Coach {
     if (!part) return;
     this.rest = {};
     for (const key of Object.keys(this.angles)) this.rest[key] = median(part.map((item) => item.angles[key]));
-    this.restValue = this.exercise.measure(this.rest);
+    this.restValue = this.exercise.measure(this.rest, this.part);
     this.phase = "trial"; this.trialPeak = 0; this.window = [];
     events.push({ type: "calibrated" });
   }
@@ -148,13 +151,13 @@ export class Coach {
   // Личная цель: докуда человек сам удобно дошёл в пробном повторе
   _trial(events) {
     const moved = this.value - this.restValue, { minRange, cap } = this.exercise;
-    this.trialPeak = Math.max(this.trialPeak, moved);
+    if (moved >= this.trialPeak) { this.trialPeak = moved; this.top = this.angles; }
     this.progress = Math.max(0, moved / Math.max(minRange * 1.6, this.trialPeak));
     const paused = moved >= minRange && this._steady(0.6);
     const returned = this.trialPeak >= minRange && moved < this.trialPeak * 0.4;
     if (!paused && !returned) return;
     const reached = paused ? median(paused.map((item) => item.value)) - this.restValue : this.trialPeak * 0.95;
-    this.range = Math.min(reached, cap);
+    this.goal = this.restValue + Math.min(reached, cap); this._aim();
     this.phase = "work"; this.step = "back"; this.attempt = null;      // ждём, пока вернётся вниз
     events.push({ type: "trialDone", range: this.range });
   }
@@ -164,9 +167,10 @@ export class Coach {
     const { start, zone, zoneExit } = this.set;
     const p = this.progress = (this.value - this.restValue) / this.range;
     if (this.attempt) this._record(dt, p, events);
+    const moving = p > start || Boolean(this.exercise.astray && this.exercise.astray(this.angles, this.part));
 
     if (this.step === "down") {
-      if (p > start) {
+      if (moving) {
         this.step = "up"; this.holdTime = 0; this.errorTime = {};
         this.attempt = { samples: [{ t: this.lowTime ?? this.time, p: 0.1 }], said: new Set(), peakP: p, peak: this.value, hit: false, failed: null, points: [] };
         events.push({ type: "up" });
@@ -186,7 +190,7 @@ export class Coach {
         else if (Math.floor(this.holdTime) > before) events.push({ type: "second", left: Math.ceil(this.holdSeconds - this.holdTime) });
       }
     }
-    if (this.step !== "down" && p < start) this._finishAttempt(events);
+    if (this.step !== "down" && !moving) this._finishAttempt(events);
     else if (this.away && !this.attempt && p < 0.5 && this.exercise.ready(this.angles)) this._newRest(events);
   }
 
@@ -195,10 +199,15 @@ export class Coach {
     const part = this._steady(this.set.stillSeconds);
     if (!part) return;
     for (const key of Object.keys(this.rest)) this.rest[key] = median(part.map((item) => item.angles[key]));
-    const goal = this.restValue + this.range;                                 // докуда двигаться, остаётся прежним
-    this.restValue = this.exercise.measure(this.rest);
-    this.range = Math.max(this.exercise.minRange, goal - this.restValue);
+    this._aim();
     this._finishAttempt(events);
+  }
+
+  // Исходное положение или палец сменились: докуда двигаться, остаётся прежним, а размах считаем заново
+  _aim() {
+    this.restValue = this.exercise.measure(this.rest, this.part);
+    const { enough = Infinity, minRange } = this.exercise;
+    this.range = Math.max(minRange, Math.min(this.goal - this.restValue, (enough - this.restValue) / this.set.zone));
   }
 
   _record(dt, p, events) {
@@ -209,7 +218,8 @@ export class Coach {
     this.liveError = null;
     if (attempt.failed) return;                                             // одна ошибка уже найдена, вторую не ищем
     for (const [key, error] of Object.entries(this.exercise.errors)) {
-      this.errorTime[key] = error.test(this.angles, this.rest) ? (this.errorTime[key] || 0) + dt : 0;
+      if (!error.test) continue;                                            // эту ошибку видит только модель
+      this.errorTime[key] = error.test(this.angles, this.rest, this.top, this.part) ? (this.errorTime[key] || 0) + dt : 0;
       if (this.errorTime[key] < this.set.errorSeconds) continue;
       if (!error.soft) this.liveError = this.liveError || key;
       if (attempt.said.has(key)) continue;
@@ -243,8 +253,8 @@ export class Coach {
     // sure: почти уверена, повтор не засчитываем. wrong: похоже на ошибку, но бывает и зря, поэтому только совет.
     if (!wrong && this.judge) {
       const answer = this.judge.look({ points: attempt.points, face: this.face, rest: this.restValue }), key = this.exercise.causes[answer.cause];
-      if (answer.sure) wrong = key;
-      else if (answer.wrong) advice = key;
+      if (key && answer.sure) wrong = key;                                  // key пустой, если такой причины среди наших ошибок нет
+      else if (key && answer.wrong) advice = key;
     }
     if (wrong) {
       this.failed[wrong] = (this.failed[wrong] || 0) + 1; this.holdTime = 0;
@@ -252,6 +262,7 @@ export class Coach {
       return this._checkTries(events);
     }
     this.reps.push(rep); this.missRow = 0; this.holdTime = 0;
+    if (this.exercise.parts) this._aim();                                   // очередь следующего пальца
     events.push({ type: "rep", rep, count: this.reps.length });
     if (this.reps.length >= this.targetReps) { this.phase = "done"; events.push({ type: "done" }); }
     else if (advice) events.push({ type: "advice", key: advice, late: true });
@@ -271,7 +282,7 @@ export class Coach {
     events.push({ type: "miss", reason });
     if (this.missRow < this.set.missesToEase) return;
     this.missRow = 0;
-    if (reason === "short") this.range = Math.max(this.exercise.minRange, this.range * 0.85);
+    if (reason === "short") { this.range = Math.max(this.exercise.minRange, this.range * 0.85); this.goal = this.restValue + this.range; }
     else this.holdSeconds = Math.max(1, this.holdSeconds - 1);
     events.push({ type: "easier" });
   }
@@ -281,12 +292,13 @@ export class Coach {
     if (Math.abs(p) > 0.15) return;
     const k = 1 - Math.exp(-dt / 4);
     for (const key of Object.keys(this.rest)) this.rest[key] += turn(this.angles[key] - this.rest[key]) * k;
-    this.restValue = this.exercise.measure(this.rest);
+    this.restValue = this.exercise.measure(this.rest, this.part);
+    if (!this.exercise.parts) this.goal = this.restValue + this.range;       // цель сдвигается вместе с человеком, а касание остаётся касанием
   }
 }
 
-// Разница углов по короткому пути: от 179 до -179 всего 2 градуса, а не 358
-function turn(delta) { return ((delta + 540) % 360) - 180; }
+// Разница углов с учётом круга: от 179 до -179 всего 2 градуса, а не 358
+function turn(delta) { return Math.abs(delta) > 300 ? delta - Math.sign(delta) * 360 : delta; }
 
 // Сколько секунд занял подъём (от 10% до 90% высоты этого повтора) и сколько спуск
 export function repTempo(samples) {

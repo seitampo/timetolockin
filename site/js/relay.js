@@ -73,15 +73,16 @@ export async function unseal(key, message) {
 // ---------- две стороны ----------
 const topic = (code, side) => `vzlet/${code}/${side}`;
 
-// Экран каждые две секунды объявляет свой открытый ключ и расшифровывает то, что шлёт телефон
+// Экран каждые две секунды объявляет свой открытый ключ и что искать на картинке (последний байт), и расшифровывает то, что шлёт телефон
 export class RelayScreen {
-  constructor(url, code, onpacket) { this.url = url; this.code = code; this.onpacket = onpacket; this.keys = new Map(); }
+  constructor(url, code, onpacket) { this.url = url; this.code = code; this.onpacket = onpacket; this.keys = new Map(); this.kind = "pose"; }
+  want(kind) { this.kind = kind; if (this.announce) this.announce(); }
   async open() {
     this.pair = await keyPair();
     this.channel = new Channel(this.url, topic(this.code, "phone"), (message) => this._receive(message).catch(() => {}));   // чужое или испорченное сообщение пропускаем
-    const announce = () => this.channel.send(topic(this.code, "screen"), this.pair.open);
+    this.announce = () => this.channel.send(topic(this.code, "screen"), join(this.pair.open, [this.kind === "hand" ? 1 : 0]));
     await new Promise((resolve) => { const timer = setInterval(() => { if (this.channel.ready) { clearInterval(timer); resolve(); } }, 100); });
-    announce(); setInterval(announce, 2000);
+    this.announce(); setInterval(this.announce, 2000);
   }
   async _receive(message) {
     const phone = String(message.slice(0, PUBLIC));
@@ -92,14 +93,15 @@ export class RelayScreen {
 
 // Телефон ждёт ключ экрана и потом шлёт ему зашифрованные кадры
 export class RelayPhone {
-  constructor(url, code) { this.url = url; this.code = code; this.heard = -Infinity; this.last = 0; this._start(); }
+  constructor(url, code, onwant) { this.url = url; this.code = code; this.onwant = onwant; this.heard = -Infinity; this.last = 0; this._start(); }
   async _start() {
     this.pair = await keyPair();
     if (this.closed) return;
-    this.channel = new Channel(this.url, topic(this.code, "screen"), async (open) => {
-      if (open.length !== PUBLIC) return;
+    this.channel = new Channel(this.url, topic(this.code, "screen"), async (message) => {
+      if (message.length !== PUBLIC + 1) return;
+      const open = message.slice(0, PUBLIC);
       if (String(open) !== this.screen) { this.screen = String(open); this.key = await sharedKey(this.pair.secret, open); }
-      this.heard = performance.now();
+      this.heard = performance.now(); this.onwant(message[PUBLIC] ? "hand" : "pose");
     });
   }
   get ready() { return Boolean(this.key) && performance.now() - this.heard < 7000; }                              // экран молчит дольше: значит, его закрыли

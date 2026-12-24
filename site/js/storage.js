@@ -1,11 +1,12 @@
 import { CONFIG } from "./config.js";
-import { EXERCISES, ORDER, errorName } from "./exercises.js";
+import { AREAS, EXERCISES, ORDER, areaOf, errorName } from "./exercises.js";
 
 // Люди и их дневники. Всё хранится только в этом браузере, в localStorage.
 //
-// player  = { id, name, leg: "left" | "right" | "both", plan, sessions: [], restDays: ["2026-12-24"] }
+// player  = { id, name, area: "knee" | "shoulder" | "hand", leg: "left" | "right" | "both", arm: то же для руки, plan, sessions: [], restDays: ["2026-12-24"] }
 // session = { day, time, view: "game" | "show", painBefore, painAfter, stopped, points,
 //             items: [{ exercise, leg, target, reps, misses, best, errors: { ключ: сколько раз } }] }
+//             leg это рабочая сторона, для упражнений рукой тоже: так устроены первые дневники
 //             reps это засчитанные повторы, errors это незасчитанные из-за ошибок, misses это недотянутые
 
 export const Dates = {
@@ -26,8 +27,8 @@ export const Store = {
   },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch { this.broken = true; } },
   get player() { return this.data.players.find((p) => p.id === this.data.current) || null; },
-  addPlayer(name, leg) {
-    const player = { id: `p${Date.now()}${Math.floor(Math.random() * 1000)}`, name, leg, plan: structuredClone(CONFIG.plan), sessions: [], restDays: [] };
+  addPlayer(name, side, area = "knee") {
+    const player = { id: `p${Date.now()}${Math.floor(Math.random() * 1000)}`, name, area, leg: side, arm: side, plan: structuredClone(CONFIG.plan), sessions: [], restDays: [] };
     this.data.players.push(player); this.data.current = player.id; this.save();
     return player;
   },
@@ -41,8 +42,14 @@ export const Store = {
   },
 };
 
-// В первой версии повторы с ошибкой тоже засчитывались, а чистые хранились отдельно в clean
+// Старые дневники. В первой версии повторы с ошибкой тоже засчитывались, а чистые хранились отдельно в clean.
+// Потом появились плечо и пальцы: добавляем их упражнения в план
 export function upgrade(data) {
+  for (const player of data.players) {
+    if (!AREAS[player.area]) player.area = "knee";
+    if (!player.arm) player.arm = "right";
+    player.plan = { ...structuredClone(CONFIG.plan), ...player.plan };
+  }
   for (const player of data.players) for (const session of player.sessions) for (const item of session.items) if ("clean" in item) { item.reps = item.clean; delete item.clean; }
   return data;
 }
@@ -50,11 +57,11 @@ export function upgrade(data) {
 // Проверяем файл копии, прежде чем заменить им дневник
 export function isBackup(data) {
   const text = (v) => typeof v === "string", day = (v) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v), number = (v) => Number.isFinite(v);
-  const item = (i) => i && ["seated", "raise", "squat"].includes(i.exercise) && ["left", "right"].includes(i.leg) && [i.target, i.reps, i.misses].every(number)
+  const item = (i) => i && ORDER.includes(i.exercise) && ["left", "right"].includes(i.leg) && [i.target, i.reps, i.misses].every(number)
     && (i.best === null || number(i.best)) && i.errors && typeof i.errors === "object" && Object.values(i.errors).every(number);
   const session = (s) => s && day(s.day) && text(s.time) && number(s.points) && [s.painBefore, s.painAfter].every((v) => v === null || number(v)) && Array.isArray(s.items) && s.items.every(item);
-  const plan = (p) => p && ["seated", "raise", "squat"].every((id) => p[id] && typeof p[id].on === "boolean" && number(p[id].reps) && number(p[id].hold));
-  const player = (p) => p && text(p.id) && text(p.name) && ["left", "right", "both"].includes(p.leg) && plan(p.plan) && Array.isArray(p.sessions) && p.sessions.every(session) && Array.isArray(p.restDays) && p.restDays.every(day);
+  const plan = (p) => p && ORDER.every((id) => (!p[id] && EXERCISES[id].area !== "knee") || p[id] && typeof p[id].on === "boolean" && number(p[id].reps) && number(p[id].hold));
+  const player = (p) => p && text(p.id) && text(p.name) && ["left", "right", "both"].includes(p.leg) && [undefined, "left", "right", "both"].includes(p.arm) && plan(p.plan) && Array.isArray(p.sessions) && p.sessions.every(session) && Array.isArray(p.restDays) && p.restDays.every(day);
   return Boolean(data) && Array.isArray(data.players) && data.players.every(player);
 }
 
@@ -62,6 +69,9 @@ export function isBackup(data) {
 export const repsIn = (session) => session.items.reduce((sum, item) => sum + item.reps, 0);
 export const failsIn = (session) => session.items.reduce((sum, item) => sum + Object.values(item.errors).reduce((a, b) => a + b, 0), 0);
 export const trainedDays = (player) => [...new Set(player.sessions.filter((s) => repsIn(s) > 0).map((s) => s.day))].sort();
+
+// Занимался ли этим разделом в этот день
+export const trainedArea = (player, day, area) => player.sessions.some((s) => s.day === day && s.items.some((i) => i.reps > 0 && EXERCISES[i.exercise].area === area));
 
 // Серия: сколько дней с занятиями подряд. Один пропуск её не сбивает, день отдыха из-за боли тоже.
 export function streak(player, today = Dates.key()) {
@@ -84,32 +94,32 @@ export function levelOf(points) {
   const index = CONFIG.levels.findLastIndex((need) => points >= need), from = CONFIG.levels[index], to = CONFIG.levels[index + 1] ?? null;
   return { level: index + 1, from, to, share: to === null ? 1 : (points - from) / (to - from) };
 }
-// Очки только за первое занятие дня: игра не должна подталкивать перегружать больное колено
+// Очки только за первое занятие раздела в этот день: игра не должна подталкивать перегружать то, что болит
 export function sessionPoints(items, finished, alreadyToday) {
   if (alreadyToday) return 0;
   const { rep, finish } = CONFIG.points;
   return items.reduce((sum, i) => sum + i.reps * rep, 0) + (finished ? finish : 0);
 }
 
-// Что делать сегодня. Сильнее болит, значит меньше повторов и без приседаний.
-export function todayPlan(player, pain) {
+// Что делать сегодня в разделе. Сильнее болит, значит меньше повторов и без самого тяжёлого упражнения.
+export function todayPlan(player, pain, area = player.area) {
   if (pain !== null && pain >= CONFIG.pain.stop) return [];
   const light = pain !== null && pain >= CONFIG.pain.light, items = [];
-  for (const id of ORDER) {
+  for (const id of AREAS[area].order) {
     const { on, reps, hold } = player.plan[id];
-    if (!on || (light && id === "squat")) continue;
-    const legs = id === "squat" ? [player.leg === "left" ? "left" : "right"] : player.leg === "both" ? ["right", "left"] : [player.leg];
-    for (const leg of legs) items.push({ exercise: id, leg, reps: light ? Math.ceil(reps / 2) : reps, hold });
+    if (!on || (light && id === AREAS[area].skip)) continue;
+    const side = player[AREAS[area].side], sides = !EXERCISES[id].oneSide ? [side === "left" ? "left" : "right"] : side === "both" ? ["right", "left"] : [side];
+    for (const leg of sides) items.push({ exercise: id, leg, reps: light ? Math.ceil(reps / 2) : reps, hold });
   }
   return items;
 }
 export const planMinutes = (items) => Math.max(1, Math.round((items.reduce((sum, i) => sum + i.reps * (i.hold + 4) + 20, 0) + Math.max(0, items.length - 1) * CONFIG.restSeconds) / 60));
 
 export function diaryCsv(player) {
-  const rows = [["день", "время", "режим", "упражнение", "нога", "засчитано", "с ошибкой", "недотянул", "лучший угол", "боль до", "боль после", "остановился из-за боли", "ошибки"]];
+  const rows = [["день", "время", "режим", "упражнение", "сторона", "засчитано", "с ошибкой", "недотянул", "лучший результат", "боль до", "боль после", "остановился из-за боли", "ошибки"]];
   for (const s of player.sessions) for (const i of s.items) {
     const errors = Object.entries(i.errors).map(([key, count]) => `${errorName(i.exercise, key)}: ${count}`).join("; ");
-    rows.push([s.day, s.time, s.view === "game" ? "игра" : "показ", EXERCISES[i.exercise].name, i.leg === "left" ? "левая" : "правая", i.reps, failsIn({ items: [i] }), i.misses, i.best ?? "", s.painBefore ?? "", s.painAfter ?? "", s.stopped ? "да" : "", errors]);
+    rows.push([s.day, s.time, s.view === "game" ? "игра" : "показ", EXERCISES[i.exercise].name, areaOf(i.exercise).sides[i.leg], i.reps, failsIn({ items: [i] }), i.misses, i.best === null ? "" : `${i.best}${EXERCISES[i.exercise].unit}`, s.painBefore ?? "", s.painAfter ?? "", s.stopped ? "да" : "", errors]);
   }
   return rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(";")).join("\r\n");
 }
@@ -117,7 +127,7 @@ export function diaryCsv(player) {
 // Придуманный дневник, чтобы увидеть, как выглядит прогресс через месяц
 export function examplePlayer(today = Dates.key()) {
   const wave = (i, salt) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
-  const player = { id: "example", name: "Пример", leg: "right", plan: structuredClone(CONFIG.plan), sessions: [], restDays: [], example: true };
+  const player = { id: "example", name: "Пример", area: "knee", leg: "right", arm: "right", plan: structuredClone(CONFIG.plan), sessions: [], restDays: [], example: true };
   for (let ago = 27; ago >= 0; ago -= 1) {
     const i = 27 - ago, day = Dates.shift(today, -ago);
     if ([4, 11, 12, 19].includes(i)) continue;
@@ -126,6 +136,8 @@ export function examplePlayer(today = Dates.key()) {
     const slips = (key, start, salt) => { const n = Math.round(start * (1 - grow) + wave(i, salt)); return n > 0 ? { [key]: n } : {}; };
     make("seated", 148 + 22 * grow + wave(i, 2) * 5, slips("lean_back", 4, 5)); make("raise", 33 + 12 * grow + wave(i, 3) * 4, slips("knee_bend", 3, 6));
     if (before < 3) make("squat", 44 + 22 * grow + wave(i, 4) * 5, slips("lean_forward", 2, 7));
+    make("arm_side", 62 + 26 * grow + wave(i, 10) * 5, slips("elbow_bend", 3, 11)); make("arm_back", 24 + 16 * grow + wave(i, 12) * 4, slips("lean_forward", 2, 13));
+    make("fist", 150 + 65 * grow + wave(i, 14) * 9, slips("finger_out", 3, 15)); make("pinch", 58 + 30 * grow + wave(i, 16) * 5, slips("other_finger", 2, 17));
     player.sessions.push({ day, time: "18:30", view: "game", painBefore: before, painAfter: Math.max(0, before + (wave(i, 8) > 0.75 ? 1 : 0) - (wave(i, 8) < 0.3 ? 1 : 0)), stopped: false, points: sessionPoints(items, true, false), items });
   }
   return player;

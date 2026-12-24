@@ -21,6 +21,7 @@ export const Sound = {
   play(name, step = 0) {
     if (name === "tick") this.note(440 * 2 ** (step * 2 / 12), 0.18, 0.1);
     if (name === "zone") this.note(392, 0.2, 0.1);
+    if (name === "finger") this.note([523, 587, 659, 784][step], 0.7, 0.13);         // у каждого пальца своя нота
     if (name === "hit") [523, 659, 784].forEach((f, i) => this.note(f, 0.4, 0.12, i * 0.07));
     if (name === "good") this.note(988, 0.35, 0.08, 0.05, "sine");
     if (name === "fail") [330, 262, 196].forEach((f, i) => this.note(f, 0.32, 0.13, i * 0.13));

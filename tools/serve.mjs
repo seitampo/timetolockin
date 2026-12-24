@@ -20,22 +20,23 @@ function addresses() {
 const phoneUrl = () => { const [address] = addresses(); return address && secure ? `https://${address}:${phonePort}/phone/` : null; };
 
 // ---------- связь телефона и экрана: что прислал телефон, сразу отдаём экрану с тем же кодом ----------
-const screens = new Map();
+const screens = new Map(), wants = new Map();                     // wants: что экран просит искать, тело или кисть
 function link(request, response, url) {
   const code = url.searchParams.get("code"), json = (status, data) => response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(data));
   if (url.pathname === "/link/info") return phoneUrl() ? json(200, { url: phoneUrl() }) : json(404, {});
   if (!/^\d{6}$/.test(code || "")) return json(400, {});
+  if (url.pathname === "/link/want" && request.method === "POST") { wants.set(code, url.searchParams.get("kind") === "hand" ? "hand" : "pose"); return json(200, {}); }
   if (url.pathname === "/link/listen") {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }); response.write(":\n\n");
     if (!screens.has(code)) screens.set(code, new Set());
     screens.get(code).add(response);
-    request.on("close", () => { screens.get(code)?.delete(response); if (!screens.get(code)?.size) screens.delete(code); });
+    request.on("close", () => { screens.get(code)?.delete(response); if (!screens.get(code)?.size) { screens.delete(code); wants.delete(code); } });
     return;
   }
   if (url.pathname === "/link/send" && request.method === "POST") {
     let body = "";
     request.on("data", (part) => { body += part; if (body.length > 10000) request.destroy(); });
-    request.on("end", () => { const list = screens.get(code) || []; for (const screen of list) screen.write(`data: ${body.replace(/[\r\n]/g, "")}\n\n`); json(200, { screens: list.size || 0 }); });
+    request.on("end", () => { const list = screens.get(code) || []; for (const screen of list) screen.write(`data: ${body.replace(/[\r\n]/g, "")}\n\n`); json(200, { screens: list.size || 0, want: wants.get(code) }); });
     return;
   }
   json(404, {});

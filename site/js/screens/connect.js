@@ -10,15 +10,15 @@ function qrPicture(text) {
   return canvas;
 }
 
-export function openConnect(link, onback) {
+export function openConnect(link, onback, kind) {
   const place = el("div", { class: "picture" }, el("p", { class: "lead" }, "Готовлю код…"));
   show("page", null, el("div", { class: "split connect raise" },
     el("div", { class: "words" }, button("Назад", onback, "link"), heading("Подключи телефон"),
-      el("ol", { class: "steps" }, el("li", {}, "Наведи камеру телефона на код и открой ссылку."), el("li", {}, "Нажми на телефоне «Включить камеру»."), el("li", {}, "Поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.")),
-      el("p", { class: "small" }, "Видео остаётся на телефоне. Сюда приходят только точки тела."), el("div", { id: "manual" })), place));
-  return () => {                                                                // вызвать, когда link.url готов
+      el("ol", { class: "steps" }, el("li", {}, "Наведи камеру телефона на код и открой ссылку."), el("li", {}, "Нажми на телефоне «Включить камеру»."), el("li", {}, kind === "hand" ? "Поставь телефон в полуметре от себя, чтобы он видел ладонь." : "Поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.")),
+      el("p", { class: "small" }, "Видео остаётся на телефоне. Сюда приходят только точки."), el("div", { id: "manual" })), place));
+  return () => {                                                                // вызвать, когда link.url готов. Буква h в конце ссылки: телефон сразу загрузит модель кисти
     const [address, code] = link.url.split("#");
-    place.replaceChildren(qrPicture(link.url));
+    place.replaceChildren(qrPicture(link.url + (kind === "hand" ? "h" : "")));
     document.getElementById("manual").replaceChildren(
       el("p", {}, "Код не читается? Открой на телефоне ", el("b", {}, address.replace("https://", "")), " и набери ", el("b", { class: "code" }, code)),
       link.local ? el("p", { class: "notice" }, "Связь без интернета. Телефон и ноутбук должны быть в одной сети Wi-Fi. Телефон скажет, что сертификат неизвестен: нажми «Дополнительно», потом «Перейти на сайт».") : "");

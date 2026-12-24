@@ -1,4 +1,5 @@
-// Связь телефона и большого экрана. По ней идут только точки тела, видео остаётся на телефоне.
+// Связь телефона и большого экрана. По ней идут только точки тела или кисти, видео остаётся на телефоне.
+// Обратно экран говорит телефону, что искать на картинке: "pose" тело или "hand" кисть.
 //
 // Три пути, снаружи одинаковые:
 //   напрямую         PeerJS знакомит устройства по коду, дальше точки идут прямо между ними (WebRTC, зашифровано)
@@ -15,18 +16,32 @@ export const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0
 // ---------- большой экран: ждёт телефон ----------
 export class ScreenLink {
   // onpacket получает каждое сообщение телефона
-  constructor(onpacket) { this.onpacket = onpacket; this.code = null; this.url = null; }
+  constructor(onpacket) { this.onpacket = onpacket; this.code = null; this.url = null; this.kind = "pose"; this.relays = []; }
 
-  // Начинает ждать телефон. После этого в url лежит адрес, который надо открыть на телефоне
-  async open() {
-    if (this.url) return;
+  // Что сейчас должен искать телефон. Можно менять, не прерывая связь
+  want(kind) {
+    this.kind = kind;
+    if (this.local) fetch(`/link/want?code=${this.code}&kind=${kind}`, { method: "POST" }).catch(() => {});
+    if (this.phone && this.phone.open) this.phone.send({ want: kind });
+    for (const relay of this.relays) relay.want(kind);
+  }
+
+  // Начинает ждать телефон. После этого в url лежит адрес, который надо открыть на телефоне.
+  // Код один на всё время, поэтому второй вызов ждёт первый, а не начинает заново
+  open() {
+    this.opening = this.opening || this._open().catch((error) => { this.opening = null; throw error; });
+    return this.opening;
+  }
+
+  async _open() {
     if (LOCAL) {
       const info = await fetch("/link/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (info) return this._openLocal(info);
     }
     // Ждём телефон сразу на всех путях. Код можно показывать, как только готов хотя бы один
     this.code = newCode();
-    await Promise.any([this._openPeer(), ...CONFIG.relays.map((url) => Promise.race([new RelayScreen(url, this.code, this.onpacket).open(), wait(15000)]))]);
+    this.relays = CONFIG.relays.map((url) => new RelayScreen(url, this.code, this.onpacket)); this.want(this.kind);
+    await Promise.any([this._openPeer(), ...this.relays.map((relay) => Promise.race([relay.open(), wait(15000)]))]);
     this.url = `${CONFIG.site}phone/#${this.code}`;
   }
 
@@ -34,6 +49,7 @@ export class ScreenLink {
     this.local = true; this.code = newCode();
     const stream = new EventSource(`/link/listen?code=${this.code}`);           // если связь прервётся, браузер сам подключится снова
     stream.onmessage = (event) => this.onpacket(JSON.parse(event.data));
+    stream.onopen = () => this.want(this.kind);
     this.url = `${info.url}#${this.code}`;
   }
 
@@ -44,6 +60,7 @@ export class ScreenLink {
       peer.on("connection", (link) => {
         if (this.phone) this.phone.close();                                     // слушаем только последний подключённый телефон
         this.phone = link;
+        link.on("open", () => link.send({ want: this.kind }));
         link.on("data", (packet) => { if (this.phone === link) this.onpacket(packet); });
       });
       peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });   // уже подключённый телефон это не трогает
@@ -55,15 +72,15 @@ const wait = (ms) => new Promise((_, reject) => { setTimeout(() => reject(new Er
 
 // ---------- телефон: шлёт точки ----------
 export class PhoneLink {
-  // onstate(true или false): экран на связи или нет
-  constructor(code, onstate) {
-    this.code = code; this.onstate = onstate; this.ready = false; this.busy = false; this.closed = false; this.relays = [];
+  // onstate(true или false): экран на связи или нет. onwant("pose" или "hand"): что экран просит искать
+  constructor(code, onstate, onwant) {
+    this.code = code; this.onstate = onstate; this.onwant = (kind) => { if (kind === "pose" || kind === "hand") onwant(kind); }; this.ready = false; this.busy = false; this.closed = false; this.relays = [];
     if (LOCAL) { this.ready = true; return; }
     this._connect(); this._waitDirect();
   }
 
   _state(ready) { if (this.ready !== ready) { this.ready = ready; this.onstate(ready); } }
-  _waitDirect() { setTimeout(() => { if (!this.link && !this.relays.length && !this.closed) this.relays = CONFIG.relays.map((url) => new RelayPhone(url, this.code)); }, 5000); }
+  _waitDirect() { setTimeout(() => { if (!this.link && !this.relays.length && !this.closed) this.relays = CONFIG.relays.map((url) => new RelayPhone(url, this.code, this.onwant)); }, 5000); }
 
   // Прямая связь. Пока её нет, пробуем снова: быстро, а если точки уже идут через сервер, то редко
   _connect() {
@@ -78,6 +95,7 @@ export class PhoneLink {
     peer.on("open", () => {
       const link = peer.connect(PREFIX + this.code, { serialization: "json", reliable: false });
       link.on("open", () => { this.link = link; this._closeRelays(); });
+      link.on("data", (message) => this.onwant(message && message.want));
       link.on("close", again); link.on("error", again);
       setTimeout(() => { if (!link.open) again(); }, 12000);
     });
@@ -96,7 +114,7 @@ export class PhoneLink {
   async _post(packet) {
     if (this.busy) return;
     this.busy = true;
-    try { const answer = await fetch(`/link/send?code=${this.code}`, { method: "POST", body: JSON.stringify(packet) }); this._state((await answer.json()).screens > 0); }
+    try { const answer = await fetch(`/link/send?code=${this.code}`, { method: "POST", body: JSON.stringify(packet) }); const { screens, want } = await answer.json(); this._state(screens > 0); this.onwant(want); }
     catch { this._state(false); }
     this.busy = false;
   }
@@ -106,15 +124,18 @@ export class PhoneLink {
 }
 
 // ---------- кадр в пути ----------
-// Кадр это время, размеры картинки и 33 точки тела подряд: x, y, уверенность. Всего около 600 байт.
-export function packFrame(time, points, width, height) {
-  return { t: Math.round(time), w: width, h: height, p: points ? points.flatMap((q) => [Math.round(q.x * 1e4) / 1e4, Math.round(q.y * 1e4) / 1e4, Math.round(q.visibility * 100) / 100]) : null };
+// Кадр это время, размеры картинки и точки подряд, по три числа. У 33 точек тела третье число уверенность,
+// у 21 точки кисти глубина z: по ней видно согнутые пальцы. Всего около 600 байт.
+const POSE = 33, HAND = 21, round = (value, digits) => Math.round(value * digits) / digits;
+export function packFrame(time, points, width, height, kind = "pose") {
+  return { t: Math.round(time), w: width, h: height, k: kind, p: points ? points.flatMap((q) => [round(q.x, 1e4), round(q.y, 1e4), kind === "hand" ? round(q.z, 1e4) : round(q.visibility, 100)]) : null };
 }
 // Возвращает null, если пришло что-то непонятное
 export function unpackFrame(packet) {
-  const { t, w, h, p } = packet || {};
+  const { t, w, h, k, p } = packet || {}, count = k === "hand" ? HAND : POSE;
   if (![t, w, h].every((n) => Number.isFinite(n) && n >= 0) || !w || !h) return null;
-  if (p === null) return { time: t, width: w, height: h, points: null };
-  if (!Array.isArray(p) || p.length !== 99 || !p.every(Number.isFinite)) return null;
-  return { time: t, width: w, height: h, points: Array.from({ length: 33 }, (_, i) => ({ x: p[i * 3], y: p[i * 3 + 1], visibility: p[i * 3 + 2] })) };
+  if (k !== "hand" && k !== "pose") return null;
+  if (p === null) return { time: t, width: w, height: h, kind: k, points: null };
+  if (!Array.isArray(p) || p.length !== count * 3 || !p.every(Number.isFinite)) return null;
+  return { time: t, width: w, height: h, kind: k, points: Array.from({ length: count }, (_, i) => ({ x: p[i * 3], y: p[i * 3 + 1], ...(k === "hand" ? { z: p[i * 3 + 2], visibility: 1 } : { visibility: p[i * 3 + 2] }) })) };
 }

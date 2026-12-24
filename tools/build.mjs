@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("..", import.meta.url)), site = path.join(roo
 const MIME = { ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const inline = (file) => `data:${MIME[path.extname(file)]};base64,${fs.readFileSync(file).toString("base64")}`;
 const pack = (name) => zlib.gzipSync(fs.readFileSync(path.join(site, "vendor", name)), { level: 9 }).toString("base64");
-const assets = JSON.stringify({ loader: pack("vision_wasm_internal.js"), wasm: pack("vision_wasm_internal.wasm"), model: pack("pose_landmarker_full.task") });
+const assets = JSON.stringify({ loader: pack("vision_wasm_internal.js"), wasm: pack("vision_wasm_internal.wasm"), pose: pack("pose_landmarker_full.task"), hand: pack("hand_landmarker.task") });
 
 async function single(page, output) {
   const folder = path.dirname(path.join(site, page));

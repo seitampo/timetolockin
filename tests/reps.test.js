@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert";
-import { EXERCISES, RepCounter, framingProblem } from "../site/record/reps.js";
+import { mannequinPoints } from "../site/js/mannequin.js";
+import { EXERCISES, RepCounter, exerciseValue, framingProblem } from "../site/record/reps.js";
 
 // Кривая: секунда покоя, потом повторы от rest до top по period секунд
 function run(rest, top, count, period = 3, noise = 0) {
@@ -25,9 +26,17 @@ test("границы повтора охватывают движение", () =
 });
 test("замечает стопу у края", () => {
   const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
-  assert.equal(framingProblem(points, "right"), null);
+  assert.equal(framingProblem(points, "squat", "right"), null);
   points[32].y = 0.98;
-  assert.match(framingProblem(points, "right"), /стопа/);
+  assert.match(framingProblem(points, "squat", "right"), /стопа/);
+});
+test("плечо и пальцы: повторы находятся, а раскрытая ладонь и опущенная рука в кадре", () => {
+  for (const id of ["arm_side", "arm_back", "fist", "pinch"]) {
+    const counter = new RepCounter({ upper: EXERCISES[id].move });
+    assert.equal(framingProblem(mannequinPoints(id, 0, "right"), id, "right"), null, id);
+    for (let t = 0; t < 1.5 + 4 * 3 + 1; t += 0.04) { const n = (t - 1.5) / 3, p = n > 0 && n < 4 ? Math.sin(Math.PI * (n % 1)) ** 2 : 0; counter.update(t, exerciseValue(mannequinPoints(id, p, "right", { part: Math.max(0, Math.floor(n)) % 4 }), id, "right", 640, 480)); }
+    assert.equal(counter.reps.length, 4, id);
+  }
 });
 test("у каждого упражнения есть правильный вариант", () => {
   for (const e of Object.values(EXERCISES)) assert.ok(e.tasks.correct);

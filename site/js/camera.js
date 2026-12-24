@@ -1,8 +1,8 @@
-// Камера и модель MediaPipe, которая находит 33 точки тела. Видео не записывается и никуда не отправляется.
-import { PoseLandmarker } from "../vendor/mediapipe.js";
+// Камера и модели MediaPipe: "pose" находит 33 точки тела, "hand" 21 точку кисти. Видео не записывается и никуда не отправляется.
+import { HandLandmarker, PoseLandmarker } from "../vendor/mediapipe.js";
 
-const FILES = { loader: "vision_wasm_internal.js", wasm: "vision_wasm_internal.wasm", model: "pose_landmarker_full.task" };
-const TOTAL = 23.5e6;                                              // сколько байт весит модель, чтобы показать ход загрузки
+const FILES = { loader: "vision_wasm_internal.js", wasm: "vision_wasm_internal.wasm", pose: "pose_landmarker_full.task", hand: "hand_landmarker.task" };
+const SIZES = { loader: 0.35e6, wasm: 13.8e6, pose: 9.4e6, hand: 7.8e6 };   // сколько байт весят файлы, чтобы показать ход загрузки
 
 async function unpack(base64) {
   const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
@@ -18,40 +18,49 @@ async function readFile(name, onbytes) {
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
-export class PoseCamera {
-  constructor(video) { this.video = video; this.landmarker = null; this.points = null; this.lastRun = 0; this.lastFrame = -1; }
+export class BodyCamera {
+  constructor(video) { this.video = video; this.models = {}; this.kind = "pose"; this.points = null; this.lastRun = 0; this.lastFrame = -1; }
   get time() { return this.lastRun; }                              // когда снят последний кадр, мс
   get width() { return this.video.videoWidth; }
   get height() { return this.video.videoHeight; }
 
-  // onprogress получает долю от 0 до 1, пока скачивается модель. facing: "user" камера у экрана, "environment" сзади телефона
-  async start(onprogress = () => {}, facing = "user") {
+  get landmarker() { return this.models[this.kind]; }
+
+  // onprogress получает долю от 0 до 1, пока скачивается модель. kind: какая модель нужна. facing: "user" камера у экрана, "environment" сзади телефона
+  async start(onprogress = () => {}, kind = "pose", facing = "user") {
     this.points = null;
     if (!navigator.mediaDevices) throw Object.assign(new Error("нет камеры"), { name: "NotFoundError" });
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: facing }, audio: false });
     this.stop(); this.stream = stream;
     this.video.srcObject = stream;
     await this.video.play();
-    if (!this.landmarker) await this._loadModel(onprogress);
+    await this.use(kind, onprogress);
   }
 
-  async _loadModel(onprogress) {
+  // Включает нужную модель. Каждая скачивается один раз
+  async use(kind, onprogress = () => {}) {
+    if (!this.models[kind]) this.models[kind] = await this._loadModel(kind, onprogress);
+    this.kind = kind; this.points = null;
+  }
+
+  async _loadModel(kind, onprogress) {
+    const names = this.files ? [kind] : [kind, "loader", "wasm"], total = names.reduce((sum, name) => sum + SIZES[name], 0);   // вычислительная часть у моделей общая
     let bytes = 0;
-    const [loader, wasm, model] = await Promise.all(Object.keys(FILES).map((name) => readFile(name, (n) => { bytes += n; onprogress(Math.min(1, bytes / TOTAL)); })));
-    const files = {
+    const [model, loader, wasm] = await Promise.all(names.map((name) => readFile(name, (n) => { bytes += n; onprogress(Math.min(1, bytes / total)); })));
+    this.files = this.files || {
       wasmLoaderPath: URL.createObjectURL(new Blob([loader], { type: "text/javascript" })),
       wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: "application/wasm" })),
     };
-    const create = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", numPoses: 1 });
+    const create = (delegate) => (kind === "hand" ? HandLandmarker : PoseLandmarker).createFromOptions(this.files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", [kind === "hand" ? "numHands" : "numPoses"]: 1 });
 
     // Пробуем видеокарту. Если её нет или она медленная, сравниваем с процессором и берём более быстрый вариант.
     let gpu = null, gpuTime = Infinity;
     try { gpu = await create("GPU"); gpuTime = this._measure(gpu); } catch { gpu = null; gpuTime = Infinity; }
-    if (gpuTime <= 45) { this.landmarker = gpu; return; }
+    if (gpuTime <= 45) return gpu;
     const cpu = await create("CPU"), cpuTime = this._measure(cpu);
-    this.landmarker = cpuTime < gpuTime ? cpu : gpu;
-    const unused = this.landmarker === cpu ? gpu : cpu;
+    const [best, unused] = cpuTime < gpuTime ? [cpu, gpu] : [gpu, cpu];
     if (unused) unused.close();
+    return best;
   }
 
   // Сколько миллисекунд занимает один кадр. Первые кадры медленные (разогрев), поэтому берём последний.
@@ -66,7 +75,9 @@ export class PoseCamera {
     if (!this.landmarker || !this.stream || this.video.readyState < 2) return false;
     if (now - this.lastRun < 1000 / maxFps || this.video.currentTime === this.lastFrame) return false;
     this.lastRun = now; this.lastFrame = this.video.currentTime;
-    this.points = this.landmarker.detectForVideo(this.video, performance.now()).landmarks[0] || null;
+    const found = this.landmarker.detectForVideo(this.video, performance.now());
+    this.points = found.landmarks[0] || null; this.world = found.worldLandmarks[0] || null;
+    if (this.kind === "hand" && this.points) this.points = this.points.map((p) => ({ ...p, visibility: 1 }));       // у кисти модель не говорит, насколько уверена в точке
     return true;
   }
 

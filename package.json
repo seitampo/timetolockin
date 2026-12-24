@@ -1,7 +1,7 @@
 {
   "name": "vzlet",
   "version": "1.0.0",
-  "description": "Упражнения для колена по камере ноутбука",
+  "description": "Взлёт: упражнения для колена, плеча и пальцев, игра по камере",
   "private": true,
   "type": "module",
   "scripts": {

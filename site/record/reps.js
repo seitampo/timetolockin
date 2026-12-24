@@ -1,10 +1,14 @@
 // Что снимаем и как находим повторы. Здесь нет камеры и кнопок, поэтому файл легко проверить тестами.
-import { JOINTS, angleAt, median } from "../js/geometry.js";
+import { BODIES } from "../js/bodies.js";
+import { angleAt, median } from "../js/geometry.js";
 
-// angle: угол в какой точке считаем (три сустава). Ошибки выполняют только здоровые люди.
+// body: что должна видеть камера (bodies.js). value(j, a): число, по которому находим повтор, j точки в пикселях, a углы.
+// move: насколько оно должно измениться, чтобы это был повтор. Ошибки выполняют только здоровые люди.
+const threePoints = (a, b, c) => (j) => angleAt(j[a], j[b], j[c]);
+const OPEN_HAND = "Покажи камере раскрытую ладонь, пальцы вверх, примерно в полуметре.";
 export const EXERCISES = {
   seated_knee_extension: {
-    name: "Разгибание ноги сидя", angle: ["hip", "knee", "ankle"],
+    name: "Разгибание ноги сидя", body: "leg", value: threePoints("hip", "knee", "ankle"),
     place: "Сядь на стул боком к камере, стопа на полу. В кадре видны голова и стопа, даже когда нога прямая.",
     tasks: {
       correct: ["Правильно", "Плавно выпрями ногу, задержи на секунду и плавно опусти", 10],
@@ -15,7 +19,7 @@ export const EXERCISES = {
     },
   },
   straight_leg_raise: {
-    name: "Подъём прямой ноги лёжа", angle: ["shoulder", "hip", "ankle"],
+    name: "Подъём прямой ноги лёжа", body: "leg", value: threePoints("shoulder", "hip", "ankle"),
     place: "Ляг на спину боком к камере. Дальнюю ногу согни. Камеру поставь низко, чтобы было видно от головы до стопы.",
     tasks: {
       correct: ["Правильно", "Подними прямую ногу до колена другой ноги и плавно опусти", 10],
@@ -25,7 +29,7 @@ export const EXERCISES = {
     },
   },
   squat: {
-    name: "Приседание", angle: ["hip", "knee", "ankle"],
+    name: "Приседание", body: "leg", value: threePoints("hip", "knee", "ankle"),
     place: "Встань боком к камере. В кадре видно всё тело от головы до стоп.",
     tasks: {
       correct: ["Правильно", "Присядь до удобной глубины и плавно встань", 10],
@@ -34,33 +38,73 @@ export const EXERCISES = {
       heels_up: ["Оторвал пятки", "Приседай и поднимай пятки. Держись рукой за опору", 5],
     },
   },
+  arm_side: {
+    name: "Рука в сторону", body: "armFront", value: (j, a) => a.arm,
+    place: "Встань лицом к камере, руки опущены. В кадре видны голова, обе руки и таз, сбоку есть место для руки.",
+    tasks: {
+      correct: ["Правильно", "Подними прямую руку в сторону до уровня плеча и плавно опусти", 10],
+      elbow_bend: ["Согнул локоть", "Поднимай руку и согни её в локте", 5],
+      shrug: ["Плечо к уху", "Поднимай руку и тяни плечо к уху", 5],
+      lean_away: ["Наклонил корпус", "Поднимай руку и наклоняйся в другую сторону", 5],
+      reach: ["Рука вперёд", "Поднимай руку не вбок, а наискосок вперёд", 5],
+    },
+  },
+  arm_back: {
+    name: "Рука назад", body: "armSide", value: (j, a) => a.arm, move: 12,
+    place: "Встань боком к камере, рабочая рука ближе к ней и опущена. В кадре видны голова и таз.",
+    tasks: {
+      correct: ["Правильно", "Отведи прямую руку назад и плавно верни", 10],
+      elbow_bend: ["Согнул локоть", "Отводи руку назад и согни её в локте", 5],
+      lean_forward: ["Наклонился вперёд", "Отводи руку назад и наклоняйся вперёд", 5],
+      turn: ["Повернул корпус", "Отводи руку назад и поворачивай за ней корпус", 5],
+    },
+  },
+  fist: {
+    name: "Кулак", body: "hand", value: (j, a) => a.fist, move: 70, place: OPEN_HAND,
+    tasks: {
+      correct: ["Правильно", "Сожми кулак, задержи на секунду и раскрой ладонь", 10],
+      half: ["Не до конца", "Согни пальцы только наполовину", 5],
+      finger_out: ["Палец остался прямым", "Сожми кулак, но один палец не сгибай. Каждый раз другой", 8],
+      wrist_tilt: ["Наклонил кисть", "Сжимай кулак и наклоняй кисть вбок", 5],
+    },
+  },
+  pinch: {
+    name: "Касания пальцев", body: "hand", move: 45, place: OPEN_HAND,
+    value: (j, a) => Math.min(a.to_index, a.to_middle, a.to_ring, a.to_pinky),
+    tasks: {
+      correct: ["Правильно", "Касайся большим пальцем по очереди: указательный, средний, безымянный, мизинец. Между касаниями раскрывай ладонь", 12],
+      no_touch: ["Не дотянулся", "То же самое, но не доводи пальцы до касания", 8],
+      side_touch: ["Коснулся сбоку", "Касайся не кончика, а середины пальца", 8],
+    },
+  },
 };
 
-// Угол выбранного упражнения по 33 точкам. width и height нужны, потому что кадр не квадратный.
-export function exerciseAngle(points, exercise, side, width, height) {
-  const [a, b, c] = EXERCISES[exercise].angle.map((name) => {
-    const p = points[JOINTS[side][name]];
-    return { x: p.x * width, y: p.y * height };
-  });
-  return angleAt(a, b, c);
+// Число, по которому находим повторы. width и height нужны, потому что кадр не квадратный.
+export function exerciseValue(points, exercise, side, width, height) {
+  const { body, value } = EXERCISES[exercise], { joints, face, angles } = BODIES[body], j = joints(points, side, width, height);
+  return value(j, angles(j, face(j)));
 }
 
 // Возвращает null, если запись хорошая, иначе что именно исправить.
-export function framingProblem(points, side) {
-  if (!points) return "Не вижу человека";
-  const names = { shoulder: "плечо", hip: "бедро", knee: "колено", ankle: "щиколотку", toe: "стопу" };
-  for (const name of Object.keys(names)) {
-    const p = points[JOINTS[side][name]];
-    if (p.x < 0.04 || p.x > 0.96 || p.y < 0.04 || p.y > 0.96) return `У края кадра: ${{ shoulder: "плечо", hip: "бедро", knee: "колено", ankle: "щиколотка", toe: "стопа" }[name]}. Отодвинь камеру`;
-    if (p.visibility < 0.5) return `Плохо вижу ${names[name]}. Проверь свет и что эта нога ближе к камере`;
+const NAMES = {                                          // как назвать точку: «у края кадра: ...» и «плохо вижу ...»
+  shoulder: ["плечо", "плечо"], hip: ["таз", "таз"], knee: ["колено", "колено"], ankle: ["щиколотка", "щиколотку"], heel: ["пятка", "пятку"], toe: ["стопа", "стопу"],
+  elbow: ["локоть", "локоть"], wrist: ["кисть", "кисть"], other_shoulder: ["второе плечо", "второе плечо"], other_hip: ["таз", "таз"],
+};
+export function framingProblem(points, exercise, side, width = 640, height = 480) {
+  const body = BODIES[EXERCISES[exercise].body], hand = body.kind === "hand";
+  if (!points) return hand ? "Не вижу руку" : "Не вижу человека";
+  const j = body.joints(points, side, width, height);
+  for (const name of body.need) {
+    if (j[name].x < width * 0.04 || j[name].x > width * 0.96 || j[name].y < height * 0.04 || j[name].y > height * 0.96) return hand ? "Кисть у края кадра. Отодвинь руку" : `У края кадра: ${NAMES[name][0]}. Отодвинь камеру`;
+    if (body.sure.includes(name) && j[name].visibility < 0.5) return `Плохо вижу ${NAMES[name][1]}. Проверь свет и что эта сторона ближе к камере`;
   }
   return null;
 }
 
 // Считает повторы: насколько угол ушёл от спокойного положения. Ушёл дальше upper и вернулся ближе lower = повтор.
 export class RepCounter {
-  constructor({ upper = 18, lower = 9, minSeconds = 0.5 } = {}) {
-    Object.assign(this, { upper, lower, minSeconds });
+  constructor({ upper = 18, lower = upper / 2, calm = upper / 3, minSeconds = 0.5 } = {}) {
+    Object.assign(this, { upper, lower, spread: calm, minSeconds });
     this.rest = null; this.calm = []; this.reps = [];
     this.lastCalm = null; this.start = null; this.angle = null;
   }
@@ -73,7 +117,7 @@ export class RepCounter {
       this.calm.push([time, this.angle]);
       while (time - this.calm[0][0] > 1.05) this.calm.shift();
       const values = this.calm.map((x) => x[1]);
-      if (time - this.calm[0][0] >= 0.95 && Math.max(...values) - Math.min(...values) < 6) {
+      if (time - this.calm[0][0] >= 0.95 && Math.max(...values) - Math.min(...values) < this.spread) {
         this.rest = median(values); this.lastCalm = time;
       }
       return false;

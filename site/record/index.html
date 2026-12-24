@@ -15,15 +15,15 @@
 
 <main id="setup" class="sheet">
   <h1>Запись повторов</h1>
-  <p class="lead">Здесь мы собираем примеры правильных движений и ошибок, чтобы обучить модель. Сохраняются только 33 точки тела. Видео не записывается.</p>
+  <p class="lead">Здесь мы собираем примеры правильных движений и ошибок, чтобы обучить модель. Сохраняются только точки тела или кисти. Видео не записывается.</p>
   <div class="form">
     <label for="person">Номер человека</label>
     <input id="person" type="number" min="1" max="99" autocomplete="off" placeholder="1">
     <p class="small">Вместо имени. У одного человека всегда один и тот же номер.</p>
-    <p class="legend0">Какая нога ближе к камере</p>
-    <div class="choice" role="group" aria-label="Какая нога ближе к камере"><button type="button" data-leg="left">Левая</button><button type="button" data-leg="right">Правая</button></div>
-    <label class="check"><input type="checkbox" id="healthy"> Колени здоровы, сейчас ничего не болит</label>
-    <label class="check"><input type="checkbox" id="consent"> Человек согласен на запись точек тела. Если ему нет 18, согласны и родители</label>
+    <p class="legend0">Какой ногой или рукой работаем</p>
+    <div class="choice" role="group" aria-label="Какой ногой или рукой работаем"><button type="button" data-leg="left">Левая</button><button type="button" data-leg="right">Правая</button></div>
+    <label class="check"><input type="checkbox" id="healthy"> Ноги и руки здоровы, сейчас ничего не болит</label>
+    <label class="check"><input type="checkbox" id="consent"> Человек согласен на запись точек тела и кисти. Если ему нет 18, согласны и родители</label>
     <button type="button" id="open" class="primary" disabled>Включить камеру</button>
   </div>
   <p id="setupStatus" role="status"></p>

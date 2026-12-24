@@ -17,7 +17,7 @@ function play(exercise, steps, { reps = 3, hold = 1, leg = "right", noise = 0, c
     const from = p, count = Math.round(seconds * FPS);
     for (let i = 1; i <= count; i += 1) {
       p = from + ((target - from) * i) / count; frame += 1;
-      let points = mannequinPoints(exercise, p, leg, slip);
+      let points = mannequinPoints(exercise, p, leg, { part: coach.part, ...slip });
       if (noise) points = points.map((q, n) => ({ ...q, x: q.x + Math.sin(frame * 1.7 + n) * noise, y: q.y + Math.cos(frame * 2.3 + n) * noise }));
       if (change) points = change(points, frame / FPS);
       events.push(...coach.update(frame / FPS, points, 640, 480));
@@ -42,12 +42,37 @@ test("просто сидит и дрожит: повторов нет", () => {
   for (const id of names) assert.equal(play(id, [...start, [20, 0]], { noise: 0.005 }).coach.reps.length, 0, id);
 });
 
-const SLIPS = [["seated", { lean: 25 }, "lean_back"], ["seated", { hipLift: 22 }, "hip_lift"], ["raise", { knee: 40 }, "knee_bend"], ["squat", { lean: 34 }, "lean_forward"], ["squat", { heel: 28 }, "heels_up"]];
+const SLIPS = [["seated", { lean: 25 }, "lean_back"], ["seated", { hipLift: 22 }, "hip_lift"], ["raise", { knee: 40 }, "knee_bend"], ["squat", { lean: 34 }, "lean_forward"], ["squat", { heel: 28 }, "heels_up"],
+  ["arm_side", { lean: 18 }, "lean_away"], ["arm_side", { elbow: 50 }, "elbow_bend"], ["arm_side", { shrug: 20 }, "shrug"], ["arm_back", { lean: 20 }, "lean_forward"], ["arm_back", { elbow: 50 }, "elbow_bend"],
+  ["fist", { finger: 1 }, "finger_out"], ["fist", { tilt: 40 }, "wrist_tilt"], ["pinch", { wrong: 1 }, "other_finger"], ["pinch", { tilt: 40 }, "wrist_tilt"]];
 for (const [id, slip, key] of SLIPS) test(`${id}: ошибка ${key} не засчитывается, следующий хороший повтор засчитывается`, () => {
-  const wrong = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0], [0.6, 0]]);
+  const wrong = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0, slip], [0.6, 0]]);
   assert.equal(wrong.coach.reps.length, 0); assert.deepEqual(wrong.coach.failed, { [key]: 1 }); assert.ok(!wrong.types.includes("hit"));
-  const { coach } = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0], [0.6, 0], ...good]);
+  const { coach } = play(id, [...start, [1, 1, slip], [1.4, 1, slip], [1, 0, slip], [0.6, 0], ...good]);
   assert.equal(coach.reps.length, 1); assert.equal(coach.misses, 0);
+});
+test("касания: пальцы идут по кругу, каждый до касания", () => {
+  const rounds = Array(5).fill(good).flat(), order = [], coach = new Coach(EXERCISES.pinch, { reps: 5, hold: 1, leg: "right" }, CONFIG);
+  let p = 0, frame = 0;
+  for (const [seconds, target] of [...start, ...rounds]) { const from = p, count = seconds * FPS; for (let i = 1; i <= count; i += 1) { p = from + ((target - from) * i) / count; frame += 1; const part = coach.part; if (coach.update(frame / FPS, mannequinPoints("pinch", p, "right", { part }), 640, 480).some((e) => e.type === "rep")) order.push(part); } }
+  assert.deepEqual(order, [0, 1, 2, 3, 0]); assert.equal(coach.failedCount, 0);
+});
+test("касания: кулак вместо касания не засчитывается, хотя кончики пальцев рядом", () => {
+  const coach = new Coach(EXERCISES.pinch, { reps: 3, hold: 1, leg: "right" }, CONFIG); let p = 0, frame = 0;
+  const run = (steps, id) => { for (const [seconds, target] of steps) { const from = p, count = seconds * FPS; for (let i = 1; i <= count; i += 1) { p = from + ((target - from) * i) / count; frame += 1; coach.update(frame / FPS, mannequinPoints(id, p, "right", { part: coach.part }), 640, 480); } } };
+  run(start, "pinch"); run(good, "fist"); assert.equal(coach.reps.length, 0); assert.equal(coach.failedCount, 1);
+  run(good, "pinch"); assert.equal(coach.reps.length, 1);
+});
+test("палец, который не сгибается после травмы, видно в пробном повторе, и его не ругаем", () => {
+  const stiff = { finger: 0.6 }, rep = (s) => [[1, 1, s], [1.4, 1, s], [1, 0, s], [0.6, 0, s]];
+  assert.equal(play("fist", [[2, 0], ...rep(stiff), ...rep(stiff), ...rep(stiff)], { reps: 2 }).coach.reps.length, 2);
+  assert.deepEqual(play("fist", [...start, ...rep(stiff)]).coach.failed, { finger_out: 1 });
+});
+test("ладонь ребром и слишком далеко, спиной или боком вместо лица: причина названа", () => {
+  const near = (scale) => (pts) => pts.map((q) => ({ ...q, x: 0.5 + (q.x - 0.5) * scale[0], y: 0.5 + (q.y - 0.5) * scale[1] }));
+  assert.equal(play("fist", [[3, 0]], { change: near([0.3, 1]) }).coach.problem, "edgeOn");
+  assert.equal(play("fist", [[3, 0]], { change: near([0.2, 0.2]) }).coach.problem, "far");
+  assert.equal(play("arm_side", [[3, 0]], { change: near([0.3, 1]) }).coach.problem, "sideways");
 });
 test("после ошибки удержание сбрасывается, пока нога не вернётся", () => {
   const { coach } = play("seated", [...start, [1, 1], [0.6, 1], [0.5, 1, { lean: 25 }], [2, 1]], { hold: 2 });
@@ -88,7 +113,7 @@ test("стоит лицом, ушёл из кадра, не та нога: за�
   assert.equal(play("seated", [[3, 0]], { change: (pts) => pts.map((q) => ({ ...q, y: q.y + 0.4 })) }).coach.problem, "edge");
   const coach = new Coach(EXERCISES.seated, { reps: 3, hold: 1, leg: "left" }, CONFIG);
   for (let i = 0; i < 75; i += 1) coach.update(i / FPS, mannequinPoints("seated", 0, "right"), 640, 480);
-  assert.equal(coach.problem, "otherLeg");
+  assert.equal(coach.problem, "otherSide");
 });
 test("пропал из кадра посреди повтора: пауза, повтор не засчитан и не наказан", () => {
   const { coach } = play("seated", [...start, [1, 1], [2, 1], [1, 0], [0.6, 0], ...good], { hold: 1.5, change: (pts, t) => (t > 7 && t < 9 ? null : pts) });

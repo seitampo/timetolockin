@@ -3,7 +3,6 @@
 import { Store } from "./storage.js";
 
 export const $ = (id) => document.getElementById(id);
-export const LEG = { left: "левая нога", right: "правая нога", both: "обе ноги" };
 
 // el("button", { class: "primary", onclick: f }, "Начать") создаёт элемент со всеми свойствами и детьми
 export function el(tag, props = {}, ...children) {
