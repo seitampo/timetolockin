@@ -43,3 +43,21 @@ test("три повтора по неровной сети засчитаны", 
   }
   assert.equal(coach.reps.length, 3); assert.equal(coach.failedCount, 0); assert.equal(coach.misses, 0);
 });
+
+const { keyPair, sharedKey, seal, unseal, mqttPacket, mqttParse } = await import("../site/js/relay.js");
+test("через чужой сервер: экран читает кадр, посторонний нет, подделка отвергается", async () => {
+  const screen = await keyPair(), phone = await keyPair(), stranger = await keyPair(), frame = packFrame(7, points, 640, 480);
+  const message = await seal(await sharedKey(phone.secret, screen.open), phone.open, frame), open = message.slice(0, 65);
+  assert.deepEqual(await unseal(await sharedKey(screen.secret, open), message), frame);
+  assert.ok(!Buffer.from(message).toString("latin1").includes('"w":640'));
+  await assert.rejects(unseal(await sharedKey(stranger.secret, open), message));
+  message[100] ^= 1; await assert.rejects(unseal(await sharedKey(screen.secret, open), message));
+});
+test("сообщения MQTT собираются из кусков любой длины", () => {
+  const topic = [0, 1, 65], long = new Uint8Array(900).fill(7), stream = [...mqttPacket(0x30, topic, long), ...mqttPacket(0xd0), ...mqttPacket(0x30, topic, [1, 2])];
+  for (const size of [1, 7, 500, 5000]) {
+    let rest = new Uint8Array(0); const got = [];
+    for (let i = 0; i < stream.length; i += size) { const r = mqttParse(Uint8Array.from([...rest, ...stream.slice(i, i + size)])); rest = r.rest; got.push(...r.packets); }
+    assert.deepEqual(got.map((p) => p.type), [3, 13, 3]); assert.deepEqual([...got[0].payload], [...long]); assert.deepEqual([...got[2].payload], [1, 2]); assert.equal(rest.length, 0);
+  }
+});

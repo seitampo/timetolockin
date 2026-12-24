@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Видео остаётся на телефоне. 0.peerjs.com только помогает найти большой экран -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com; form-action 'none'">
+<!-- Видео остаётся на телефоне. 0.peerjs.com помогает найти экран, broker.emqx.io или broker.hivemq.com передаёт зашифрованные точки, если сети разные -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; form-action 'none'">
 <title>Взлёт: телефон снимает</title>
 <meta name="theme-color" content="#111736">
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">

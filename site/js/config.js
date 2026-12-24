@@ -3,6 +3,7 @@
 
 export const CONFIG = {
   site: "https://seitampo.github.io/timetolockin/",             // отсюда телефон открывает страницу камеры
+  relays: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"],   // запасные пути, если телефон и экран в разных сетях
 
   // Что делать в день. Человек может поменять это на экране «Программа».
   plan: {

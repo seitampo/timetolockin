@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Страница скачивает только свои файлы. Единственный чужой адрес, 0.peerjs.com, помогает телефону и экрану найти друг друга.
-     Видео и дневник никуда не отправляются -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com; form-action 'none'">
+<!-- Страница скачивает только свои файлы. Чужие адреса нужны, только если снимает телефон: 0.peerjs.com помогает ему найти экран,
+     broker.emqx.io или broker.hivemq.com передаёт зашифрованные точки, если устройства в разных сетях. Видео и дневник никуда не отправляются -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; form-action 'none'">
 <title>Взлёт: упражнения для колена</title>
 <meta name="description" content="Упражнения для колена, в которых ты управляешь игрой ногой. Камера видит движение, тренер считает повторы и говорит, что исправить.">
 <meta name="theme-color" content="#111736">
