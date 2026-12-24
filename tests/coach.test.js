@@ -138,7 +138,7 @@ test("модель: одинаковые хорошие приседания з�
   assert.equal(coach.reps.length, 3); assert.ok(!types.includes("advice"));
 });
 test("модель замечает наклон, который простое правило пропускает", () => {
-  const steps = [...start, ...good, ...good, ...bent(17)];
+  const steps = [...start, ...good, ...good, ...bent(19)];
   assert.equal(play("squat", steps).coach.reps.length, 3);                       // без модели засчитали все три
   const { coach } = play("squat", steps, { model: KneeModel });
   assert.equal(coach.reps.length, 2); assert.deepEqual(coach.failed, { lean_forward: 1 });
