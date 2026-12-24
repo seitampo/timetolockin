@@ -140,7 +140,7 @@ def arm_joints(points, side, size, exercise):
 
 def rehab26():
     """REHAB26: 5 человек, обычная камера, 33 точки MediaPipe. Лицензия CC BY-NC 4.0. Как скачать, написано в README.
-    Приседания (сбоку) оставлены для проверки готовой модели (check.py). На руках (в сторону спереди, назад сбоку) обучаем."""
+    Приседания и руку назад берём с камеры сбоку, руку в сторону спереди."""
     exercises = {1: "arm_side", 6: "squat", 7: "arm_back"}
     kinds = {"ERR_KNEES_FORWARD": "knees_forward", "ERR_LIFTED_HEELS": "lifted_heels", "ERR_KNEES_INSIDE": "knees_inside",
              "ERR_TORSO_TO_SIDE": "torso_to_side", "ERR_SHALLOW_SQUAT": "short", "ERR_LOW_ABDUCTION": "short", "ERR_BENT_ARM": "bent_arm",
@@ -213,7 +213,7 @@ def up_to(rep, height):
 def load(exercise):
     if exercise == "squat":
         download()
-    ready = {"squat": [rehab, ui_prmd, squat_camera], "arm_side": [rehab26], "arm_back": [rehab26]}.get(exercise, [])
+    ready = {"squat": [rehab, ui_prmd, squat_camera, rehab26], "arm_side": [rehab26], "arm_back": [rehab26]}.get(exercise, [])
     reps = [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]
     if exercise == "arm_side":                                                     # в REHAB26 руку поднимают до 123-175 градусов, а в игре до 90
         return [up_to(rep, height) for height in HEIGHTS for rep in reps]

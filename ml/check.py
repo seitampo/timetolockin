@@ -1,10 +1,9 @@
 """Проверяет ГОТОВУЮ модель из weights.json на людях, которых она никогда не видела. Ничего не обучает.
 
     python check.py               свои записи из папки recordings (запускать до того, как обучать на них)
-    python check.py execheck      приседания из набора ExeCheck
-    python check.py rehab26       приседания из набора REHAB26, снятые обычной камерой сбоку
-    python check.py rehab26 --one-sample    образец только из первого подхода, хотя человек потом повернулся
+    python check.py execheck      приседания из набора ExeCheck, на нём не обучаем никогда
     python check.py recordings seated
+    python check.py recordings squat --one-sample    образец только из первого подхода, хотя человек потом повернулся
 """
 import json, sys
 import numpy as np

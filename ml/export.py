@@ -11,7 +11,7 @@ from features import EXERCISES, LEVELS, PARTS
 from model import FIRST
 
 HERE = pathlib.Path(__file__).parent
-SURE = 0.7        # с такой оценки модель уверена в ошибке. Временное число: уточнить на своих записях
+SURE = {"squat": 0.75, "arm_side": 0.7, "arm_back": 0.7}      # с такой оценки модель уверена в ошибке. Временные числа: уточнить на своих записях
 WEIGHTS, OUT = HERE / "weights.json", HERE.parent / "site" / "js" / "knee-model.js"
 
 
@@ -24,7 +24,7 @@ def train(exercise):
     round_all = lambda a: np.round(np.asarray(a, float), 6).tolist()
     return dict(other=EXERCISES[exercise]["other"], main=EXERCISES[exercise]["main"], usual=round_all(model.coef),
                 weights=round_all(model.line.coef_[0] / model.scale), bias=round(float(model.line.intercept_[0]), 6),
-                limit=round(odds(strict), 4), sure=round(odds(SURE), 4), people=len(set(data["people"])), reps=int(data["asked"].sum()))
+                limit=round(odds(strict), 4), sure=round(odds(SURE.get(exercise, 0.75)), 4), people=len(set(data["people"])), reps=int(data["asked"].sum()))
 
 
 if __name__ == "__main__":
