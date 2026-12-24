@@ -1,7 +1,7 @@
 """Читает все наборы и приводит их к одному виду.
 
 Повтор это словарь: joints (сустав -> кадры x 2, x вперёд, y вверх), wrong (0 или 1), kind (какая ошибка),
-person, source, exercise. Свои записи со страницы съёмки (koleno_P01.json) кладём в папку recordings,
+person, source, exercise. Если человек подходил к камере несколько раз, session различает подходы. Свои записи со страницы съёмки (koleno_P01.json) кладём в папку recordings,
 они читаются вместе с остальными, ничего менять не нужно.
 """
 import glob, hashlib, io, json, os, pathlib, pickle, re, urllib.request, zipfile
@@ -120,6 +120,33 @@ def execheck():
         forward *= -np.sign(forward[2])                                            # все стоят лицом к камере
         yield dict(joints={name: np.c_[p @ forward, -p[:, 1]] for name, p in middle.items()}, wrong=int(label != "correct"),
                    kind="correct" if label == "correct" else "wrong", person=f"exe{person}", source="ExeCheck", exercise="squat")
+
+
+def rehab26():
+    """REHAB26: 5 человек, 273 приседания, снятые обычной камерой сбоку, 33 точки MediaPipe. Лицензия CC BY-NC 4.0.
+    Не обучаем на нём, а только проверяем готовую модель (check.py). Как скачать, написано в README."""
+    kinds = {"ERR_KNEES_FORWARD": "knees_forward", "ERR_LIFTED_HEELS": "lifted_heels", "ERR_KNEES_INSIDE": "knees_inside",
+             "ERR_TORSO_TO_SIDE": "torso_to_side", "ERR_SHALLOW_SQUAT": "short"}
+    folder = DATA / "rehab26"
+    info = pd.read_csv(folder / "Segmentation.csv", sep=";").query("exercise_id == 6").sort_values(["person", "first_frame"])
+    archive, films = zipfile.ZipFile(folder / "mediapipe.zip"), {}
+    names = {name.split("/")[-1]: name for name in archive.namelist()}
+    for rep in info.itertuples():
+        turned = {1: rep.person_orientation, 3: 90 - rep.person_orientation}       # на сколько человек повёрнут от камеры, 90 это бок
+        camera = max(turned, key=turned.get)
+        if turned[camera] < 70:
+            continue
+        film = f"{rep.video_id}_cam{camera}_2d.npy"
+        if film not in films:
+            films[film] = np.load(io.BytesIO(archive.read(names[film])), allow_pickle=False)
+        points = films[film][rep.first_frame:rep.last_frame + 1]
+        near = int(points[:, 26, 3].mean() > points[:, 25, 3].mean())               # какая нога ближе к камере
+        point = lambda i: points[:, i + near, :2] * [9, -16]                        # кадр вертикальный, 9 на 16
+        face = np.sign((point(31) - point(29))[:, 0].mean())
+        ok = rep.correctness_score == 1
+        yield dict(joints={name: point(i) * [face, 1] for name, i in zip(NAMES, (11, 23, 25, 27))}, wrong=int(not ok),
+                   kind="correct" if ok else kinds[rep.error_description], person=f"rehab26-{rep.person}",
+                   session=f"{rep.person}-{rep.person_orientation}", source="REHAB26", exercise="squat")
 
 
 def recordings(folder=HERE / "recordings"):
