@@ -22,6 +22,8 @@ export class Coach {
     this.side = leg; this.face = 1;
     this.angles = null;          // сглаженные углы сейчас
     this.rest = null;            // углы в исходном положении
+    this.first = null;           // они же в самом начале: rest потом подстраивается, а first нет
+    this.gap = null;             // сколько секунд после повтора ладонь ещё не раскрыта, null если проверять нечего
     this.top = null;             // углы в пробном повторе
     this.range = null;           // личный размах движения
     this.goal = null;            // докуда двигаться: исходное положение плюс размах
@@ -104,7 +106,7 @@ export class Coach {
     if (this.problem !== problem) events.push({ type: "problem", problem });
     this.problem = problem;
     this.window = []; this.errorTime = {}; this.liveError = null;
-    if (this.phase === "work") { this.step = "back"; this.attempt = null; this.holdTime = 0; this.away = true;   // недоделанный повтор не ругаем, ждём возвращения
+    if (this.phase === "work") { this.step = "back"; this.attempt = null; this.holdTime = 0; this.away = true; this.gap = null;   // недоделанный повтор не ругаем, ждём возвращения
       if (this.judge) this.judge.forget();                                              // камеру могли сдвинуть: личный образец модели берём заново
     }
     if (this.phase === "still") this.phase = "setup";
@@ -144,6 +146,7 @@ export class Coach {
     this.rest = {};
     for (const key of Object.keys(this.angles)) this.rest[key] = median(part.map((item) => item.angles[key]));
     this.restValue = this.exercise.measure(this.rest, this.part);
+    this.first = { ...this.rest };
     this.phase = "trial"; this.trialPeak = 0; this.window = [];
     events.push({ type: "calibrated" });
   }
@@ -170,6 +173,7 @@ export class Coach {
     const moving = p > start || Boolean(this.exercise.astray && this.exercise.astray(this.angles, this.part));
 
     if (this.step === "down") {
+      if (this.gap !== null) this._checkOpen(dt, moving, events);
       if (moving) {
         this.step = "up"; this.holdTime = 0; this.errorTime = {};
         this.attempt = { samples: [{ t: this.lowTime ?? this.time, p: 0.1 }], said: new Set(), peakP: p, peak: this.value, hit: false, failed: null, points: [] };
@@ -199,8 +203,16 @@ export class Coach {
     const part = this._steady(this.set.stillSeconds);
     if (!part) return;
     for (const key of Object.keys(this.rest)) this.rest[key] = median(part.map((item) => item.angles[key]));
+    this.first = { ...this.rest };
     this._aim();
     this._finishAttempt(events);
+  }
+
+  // Вернулся после повтора не до конца: только совет. Ждём чуть дольше секунды, чтобы не торопить тех, кто раскрывает ладонь медленно
+  _checkOpen(dt, moving, events) {
+    this.gap += dt;
+    if (this.exercise.opened(this.angles, this.first)) this.gap = null;
+    else if (moving || this.gap > 1.2) { this.gap = null; events.push({ type: "advice", key: "half_open", late: true }); }
   }
 
   // Исходное положение или палец сменились: докуда двигаться, остаётся прежним, а размах считаем заново
@@ -262,6 +274,7 @@ export class Coach {
       return this._checkTries(events);
     }
     this.reps.push(rep); this.missRow = 0; this.holdTime = 0;
+    if (this.exercise.opened) this.gap = 0;
     if (this.exercise.parts) this._aim();                                   // очередь следующего пальца
     events.push({ type: "rep", rep, count: this.reps.length });
     if (this.reps.length >= this.targetReps) { this.phase = "done"; events.push({ type: "done" }); }

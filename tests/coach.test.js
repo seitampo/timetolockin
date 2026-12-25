@@ -72,6 +72,13 @@ test("палец, который не сгибается после травмы
   assert.equal(play("fist", [[2, 0], ...rep(stiff), ...rep(stiff), ...rep(stiff)], { reps: 2 }).coach.reps.length, 2);
   assert.deepEqual(play("fist", [...start, ...rep(stiff)]).coach.failed, { finger_out: 1 });
 });
+test("кулак: ладонь раскрыта не до конца, это совет, а повторы засчитаны", () => {
+  const half = [[1, 1], [1.4, 1], [1, 0.15], [0.3, 0.15]], pause = [[1, 1], [1.4, 1], [1, 0.15], [2, 0.15]], advice = (r) => r.events.filter((e) => e.type === "advice").map((e) => e.key);
+  for (const steps of [[...half, ...good], [...pause, ...good]]) { const r = play("fist", [...start, ...steps]); assert.deepEqual(advice(r), ["half_open"]); assert.equal(r.coach.reps.length, 2); assert.equal(r.coach.failedCount, 0); }
+  assert.deepEqual(advice(play("fist", [...start, ...good, ...good])), []);
+  const stiff = [[1, 1], [1.4, 1], [1, 0.15], [0.6, 0.15]];                                     // ладонь и в начале не раскрывалась
+  assert.deepEqual(advice(play("fist", [[0.5, 0.15], [2, 0.15], [1, 1], [1, 1], [1, 0.15], [0.6, 0.15], ...stiff, ...stiff])), []);
+});
 test("ладонь ребром и слишком далеко, спиной или боком вместо лица: причина названа", () => {
   const near = (scale) => (pts) => pts.map((q) => ({ ...q, x: 0.5 + (q.x - 0.5) * scale[0], y: 0.5 + (q.y - 0.5) * scale[1] }));
   assert.equal(play("fist", [[3, 0]], { change: near([0.3, 1]) }).coach.problem, "edgeOn");

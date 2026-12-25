@@ -103,6 +103,8 @@ export const EN = {
   "Согни все пальцы": "Bend all your fingers",
   "не согнул один палец": "left one finger straight",
   "Держи кисть ровно": "Keep your hand upright",
+  "Раскрывай ладонь до конца": "Open your palm all the way",
+  "не раскрыл ладонь до конца": "did not open the palm all the way",
   "наклонил кисть": "tilted the hand",
   "Касания пальцев": "Finger touches",
   "Коснись пальцем": "Touch the finger",
