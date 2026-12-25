@@ -48,7 +48,7 @@ export const go = {};
 export function show(screen, nav, ...children) {
   document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
   const item = (key, text) => button([icon(key), el("span", {}, text)], go[key], "", nav === key ? { "aria-current": "page" } : {});
-  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button(t`Взлёт`, go.home, "brand"), el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("progress", t`Прогресс`), item("program", t`Программа`), item("people", Store.player.name)), languageButton()].filter(Boolean)));
+  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button("Movemo", go.home, "brand"), el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("progress", t`Прогресс`), item("program", t`Программа`), item("people", Store.player.name)), languageButton()].filter(Boolean)));
   $("page").replaceChildren(...children.filter(Boolean));
   if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
 }

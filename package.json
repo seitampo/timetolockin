@@ -1,7 +1,7 @@
 {
-  "name": "vzlet",
+  "name": "movemo",
   "version": "1.0.0",
-  "description": "Взлёт: упражнения для колена, плеча и пальцев, игра по камере",
+  "description": "Movemo: упражнения для колена, плеча и пальцев, игра по камере",
   "private": true,
   "type": "module",
   "scripts": {

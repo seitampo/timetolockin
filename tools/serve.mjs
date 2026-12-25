@@ -61,7 +61,7 @@ async function certificate() {
   const names = addresses();
   try { const old = JSON.parse(fs.readFileSync(certFile, "utf8")); if (old.until > Date.now() && names.every((n) => old.names.includes(n))) return old; } catch { /* файла ещё нет */ }
   const { generate } = await import("selfsigned"), until = new Date(Date.now() + 90 * 864e5);
-  const made = await generate([{ name: "commonName", value: "vzlet" }], { notAfterDate: until, algorithm: "sha256", extensions: [{ name: "subjectAltName", altNames: [{ type: 2, value: "localhost" }, ...names.map((ip) => ({ type: 7, ip }))] }] });
+  const made = await generate([{ name: "commonName", value: "movemo" }], { notAfterDate: until, algorithm: "sha256", extensions: [{ name: "subjectAltName", altNames: [{ type: 2, value: "localhost" }, ...names.map((ip) => ({ type: 7, ip }))] }] });
   const fresh = { key: made.private, cert: made.cert, names, until: until.getTime() };
   fs.writeFileSync(certFile, JSON.stringify(fresh), { mode: 0o600 });
   return fresh;

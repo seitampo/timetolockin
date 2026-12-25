@@ -18,7 +18,7 @@ export const Dates = {
 };
 
 export const Store = {
-  key: "vzlet-app-1",
+  key: "vzlet-app-1",                                                      // старое имя приложения. Не менять: под ним у людей лежит дневник
   data: { players: [], current: null, muted: false, phone: false },
   broken: false,
 

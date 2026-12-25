@@ -38,8 +38,8 @@ function render(player, exercise) {
       el("p", { class: "small" }, t`Эти числа считает обычная камера, она может ошибаться. Смотри на общее направление, а не на разницу между двумя днями.`),
       panel(el("h2", {}, t`Дни за пять недель`), calendar(player)),
       panel(el("details", {}, el("summary", {}, t`Все занятия таблицей`), sessionTable(sessions))),
-      example ? null : el("div", { class: "row noPrint" }, button(t`Напечатать для врача`, () => { document.querySelector("details").open = true; print(); }), button(t`Скачать таблицу`, () => saveFile("vzlet-dnevnik.csv", `\ufeff${diaryCsv(player)}`, "text/csv")),
-        button(t`Сохранить копию дневника`, () => saveFile("vzlet-kopiya.json", JSON.stringify(Store.data), "application/json")), button(t`Загрузить копию`, importBackup))));
+      example ? null : el("div", { class: "row noPrint" }, button(t`Напечатать для врача`, () => { document.querySelector("details").open = true; print(); }), button(t`Скачать таблицу`, () => saveFile("movemo-dnevnik.csv", `\ufeff${diaryCsv(player)}`, "text/csv")),
+        button(t`Сохранить копию дневника`, () => saveFile("movemo-kopiya.json", JSON.stringify(Store.data), "application/json")), button(t`Загрузить копию`, importBackup))));
 }
 
 // Лучший результат за каждый день, отдельно для каждой стороны
@@ -114,7 +114,7 @@ function importBackup() {
   input.addEventListener("change", async () => {
     let data = null;
     try { data = JSON.parse(await input.files[0].text()); } catch { data = null; }
-    if (!isBackup(data) || !data.players.length) return page(t`Файл не подошёл`, { back: openProgress }, el("p", { class: "lead" }, t`Это не копия дневника «Взлёта». Дневник на этом компьютере не изменился.`));
+    if (!isBackup(data) || !data.players.length) return page(t`Файл не подошёл`, { back: openProgress }, el("p", { class: "lead" }, t`Это не копия дневника Movemo. Дневник на этом компьютере не изменился.`));
     page(t`Заменить дневник?`, { back: openProgress }, el("p", { class: "lead" }, t`В копии: ${data.players.map((p) => `${p.name} (${plural(p.sessions.length, t`занятие`, t`занятия`, t`занятий`)})`).join(", ")}. Дневник на этом компьютере будет заменён.`),
       button(t`Заменить`, () => { Store.replace(upgrade(data)); go.home(); }, "primary"));
   });

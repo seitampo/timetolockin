@@ -1,5 +1,5 @@
 // Собирает версии, которые работают без интернета и открываются двойным щелчком: npm run build
-// dist/vzlet.html это приложение, dist/zapis.html это страница съёмки. Код, стили, шрифты и модель лежат внутри файла.
+// dist/movemo.html это приложение, dist/zapis.html это страница съёмки. Код, стили, шрифты и модель лежат внутри файла.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -31,5 +31,5 @@ async function single(page, output) {
   fs.writeFileSync(path.join(dist, output), html);
   console.log(`dist/${output}: ${(html.length / 1e6).toFixed(1)} МБ`);
 }
-await single("index.html", "vzlet.html");
+await single("index.html", "movemo.html");
 await single("record/index.html", "zapis.html");

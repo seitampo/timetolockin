@@ -231,8 +231,7 @@ export const EN = {
   "Что видит камера": "What the camera sees",
 
   // ---------- главный экран ----------
-  "Взлёт": "Takeoff",
-  "Взлёт: упражнения для колена, плеча и пальцев": "Takeoff: exercises for the knee, shoulder and fingers",
+  "Movemo: упражнения для колена, плеча и пальцев": "Movemo: exercises for the knee, shoulder and fingers",
   "Для работы нужен JavaScript.": "JavaScript is required.",
   "Разделы": "Sections", "Сегодня": "Today", "Прогресс": "Progress", "Программа": "Program", "Назад": "Back",
   "На сегодня всё": "All done for today",
@@ -331,7 +330,7 @@ export const EN = {
   ": занятие": ": session", ": отдых": ": rest", "отдых из-за боли": "rest because of pain",
   "нет": "none", "День": "Day", "Сторона": "Side", "Засчитано": "Counted", "Результат": "Result", "Не засчитано из-за ошибки": "Not counted due to mistakes",
   "Файл не подошёл": "Wrong file",
-  "Это не копия дневника «Взлёта». Дневник на этом компьютере не изменился.": "This is not a Takeoff diary backup. The diary on this computer has not changed.",
+  "Это не копия дневника Movemo. Дневник на этом компьютере не изменился.": "This is not a Movemo diary backup. The diary on this computer has not changed.",
   "Заменить дневник?": "Replace the diary?", "Заменить": "Replace",
   "В копии: {0}. Дневник на этом компьютере будет заменён.": "The backup has: {0}. The diary on this computer will be replaced.",
 
@@ -379,7 +378,7 @@ export const EN = {
   "Видео остаётся на телефоне. Сюда приходят только точки.": "The video stays on the phone. Only points are sent here.",
   "Код не читается? Открой на телефоне ": "Can't scan the code? On the phone, open ", " и набери ": " and type ",
   "Связь без интернета. Телефон и ноутбук должны быть в одной сети Wi-Fi. Телефон скажет, что сертификат неизвестен: нажми «Дополнительно», потом «Перейти на сайт».": "Connection without internet. The phone and the laptop must be on the same Wi-Fi. The phone will say the certificate is unknown: tap “Advanced”, then “Proceed”.",
-  "Взлёт: телефон снимает": "Takeoff: phone camera",
+  "Movemo: телефон снимает": "Movemo: phone camera",
   "Телефон будет камерой": "Your phone is the camera",
   "Он найдёт тебя или твою ладонь на картинке и передаст на большой экран только точки. Видео останется здесь и не сохранится.": "It finds you or your palm in the picture and sends only points to the big screen. The video stays here and is not saved.",
   "Код с большого экрана": "Code from the big screen",

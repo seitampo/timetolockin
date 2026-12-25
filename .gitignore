@@ -6,6 +6,6 @@ __pycache__/
 # записи людей со страницы съёмки не должны попасть в открытый репозиторий
 koleno_P*.json
 zapisi/
-site/vzlet.html
+site/movemo.html
 site/zapis.html
 .cert.json
