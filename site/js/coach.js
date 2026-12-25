@@ -208,11 +208,11 @@ export class Coach {
     this._finishAttempt(events);
   }
 
-  // Вернулся после повтора не до конца: только совет. Ждём чуть дольше секунды, чтобы не торопить тех, кто раскрывает ладонь медленно
+  // Вернулся после повтора не до конца: только совет. Ждём 3 секунды: на видео многие раскрывают ладонь медленно, и при 1,2 с совет зря получали 22 из 60
   _checkOpen(dt, moving, events) {
     this.gap += dt;
     if (this.exercise.opened(this.angles, this.first)) this.gap = null;
-    else if (moving || this.gap > 1.2) { this.gap = null; events.push({ type: "advice", key: "half_open", late: true }); }
+    else if (moving || this.gap > 3) { this.gap = null; events.push({ type: "advice", key: "half_open", late: true }); }
   }
 
   // Исходное положение или палец сменились: докуда двигаться, остаётся прежним, а размах считаем заново
