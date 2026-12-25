@@ -93,7 +93,7 @@ ExeCheck: 7 человек, 28 верных и 35 неверных присед�
 
 ```
 pip install -r requirements.txt
-python evaluate.py          # честная проверка, около минуты; первый раз скачает около 500 МБ
+python evaluate.py          # честная проверка, около минуты; первый раз скачает около 1,2 ГБ
 python check.py             # готовая модель на своих записях, до того как обучать на них
 python export.py            # обучает на всех и пишет ../site/js/knee-model.js для приложения
 python tests/make_cases.py
@@ -116,6 +116,7 @@ node --test                 # в браузере те же числа, что �
 | `export.py` | обучает на всех и собирает `../site/js/knee-model.js` |
 | `model.js` | тот же расчёт для браузера, без весов |
 | `weights.json` | выученные числа |
+| `notebooks/movemo_model.ipynb` | **начни отсюда:** наборы, обучение и проверка нынешних моделей с графиками и объяснениями. Запускается в Jupyter без видеокарты, можно [открыть в Google Colab](https://colab.research.google.com/github/seitampo/timetolockin/blob/main/ml/notebooks/movemo_model.ipynb) |
 | `notebooks/` | первые опыты: `knee_first_model.ipynb` (сидя и лёжа, ошибки искусственные) и `rules_vs_model.ipynb` (сравнение с простыми правилами). Открываются в Google Colab |
 
 ## Данные и лицензии
@@ -124,7 +125,7 @@ node --test                 # в браузере те же числа, что �
 - [UI-PRMD](https://webpages.uidaho.edu/ui-prmd/), PDDL, свободно. A. Vakanski, H.-P. Jun, D. Paul, R. Baker, «A Data Set of Human Body Movements for Physical Rehabilitation Exercises», Data 2018, 3(2). Скачивается с [копии на Hugging Face](https://huggingface.co/datasets/JiaHuang01/UI-PRMD).
 - [Приседания с камеры](https://zenodo.org/records/18859797), CC BY 4.0, Zhiqiang Dai, «Dataset for: Non-standard Squat Posture Detection Method Using Human Skeleton», 2026.
 - [ExeCheck](https://www.cs.bu.edu/faculty/betke/ExeChecker/), лицензия не указана, поэтому модель на нём не обучаем, только проверяем. Y. Gu, M. Patel, M. Betke, «ExeChecker: Where Did I Go Wrong?», ECCV Workshops 2024. Упражнение «Leg Extension» в нём это отведение ноги назад стоя, а не разгибание колена сидя.
-- [REHAB26](https://zenodo.org/records/23018128), CC BY-NC 4.0, M. Janosova, P. Budikova, J. Sedmidubsky, 2026. Лицензия требует ссылаться на статью: M. Jánošová, A. Lang, P. Budikova, J. Sedmidubsky, [arXiv:2609.35726](https://doi.org/10.48550/arXiv.2609.35726). На нём обучаем приседания и упражнения для плеча. Без него `load` не соберёт данные. Скачать вручную `Segmentation.csv` и `jointSequences-mediapipe.zip` (686 МБ, назвать `mediapipe.zip`) в папку `data/rehab26`.
+- [REHAB26](https://zenodo.org/records/23018128), CC BY-NC 4.0, M. Janosova, P. Budikova, J. Sedmidubsky, 2026. Лицензия требует ссылаться на статью: M. Jánošová, A. Lang, P. Budikova, J. Sedmidubsky, [arXiv:2609.35726](https://doi.org/10.48550/arXiv.2609.35726). На нём обучаем приседания и упражнения для плеча. Файл с точками весит 686 МБ, скачивается сам.
 - Фотографии рук, по точкам с которых подобраны пределы для пальцев (модель на них не обучали): [HaGRID](https://github.com/hukenovs/hagrid), 3718 фото, вариант CC BY-SA 4.0; [Sign Language Digits](https://www.kaggle.com/datasets/ardamavi/sign-language-digits-dataset), 873 фото, CC BY-SA 4.0; [ASL Digit Dataset](https://www.kaggle.com/datasets/rayeed045/american-sign-language-digit-dataset), 604 фото, CC0; [ASL 0-10](https://www.kaggle.com/datasets/deeuk1985/asl-0-10-number-digits-rgb-pose-and-depth-tof), 540 фото, CC BY-NC-SA 4.0.
 
 Сколько вошло в обучение приседаний: REHAB24-6 191 повтор от 9 человек, UI-PRMD 200 от 10, REHAB26 273 от 5, приседания с камеры 203 от 17. Для плеча из REHAB26: рука в сторону 501, рука назад 303.

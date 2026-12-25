@@ -160,7 +160,7 @@ if __name__ == "__main__":
         sys.exit("Мало данных: нужны записи с ошибками хотя бы от 5 человек. Положи файлы koleno_P01.json в папку recordings.")
     if exercise != "squat": METHODS.pop("Правила из приложения")
     table = run(data)
-    table.to_pickle(f"data/result_{exercise}{"_depth" if "--depth" in sys.argv else ""}.pkl")
+    table.to_pickle(f"data/result_{exercise}{'_depth' if '--depth' in sys.argv else ''}.pkl")
     pd.set_option("display.width", 200)
     print(summary(table).to_string())
     for check in table["проверка"].unique():

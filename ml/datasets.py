@@ -4,7 +4,7 @@
 person, source, exercise. Если человек подходил к камере несколько раз, session различает подходы. Свои записи со страницы съёмки (koleno_P01.json) кладём в папку recordings,
 они читаются вместе с остальными, ничего менять не нужно.
 """
-import glob, hashlib, io, json, os, pathlib, pickle, re, urllib.request, zipfile
+import glob, hashlib, io, json, os, pathlib, pickle, re, time, urllib.request, zipfile
 import numpy as np, pandas as pd
 from features import body_angles
 
@@ -22,17 +22,63 @@ SOURCES = {  # папка -> (адрес, какие файлы достать �
 NAMES = ["shoulder", "hip", "knee", "ankle"]
 
 
+FILES = {  # сами файлы целиком: куда положить -> (адрес, контрольная сумма md5 со страницы набора)
+    "rehab26/Segmentation.csv": ("https://zenodo.org/records/23018128/files/Segmentation.csv?download=1", "3d1cf6b552f60ef03eb8f5db977c139f"),
+    "rehab26/mediapipe.zip": ("https://zenodo.org/records/23018128/files/jointSequences-mediapipe.zip?download=1", "303ba8e1c236ee52dac7c0b8ac23789f"),
+}
+
+
+def fetch(url, target, tries=5):
+    """Скачивает файл. Если связь оборвалась, продолжает с того же места."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part, shown = target.with_name(target.name + ".part"), 0
+    for attempt in range(tries):
+        have = part.stat().st_size if part.exists() else 0
+        try:
+            ask = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+            with urllib.request.urlopen(ask, timeout=60) as answer, open(part, "ab" if answer.status == 206 else "wb") as file:
+                while block := answer.read(1 << 20):
+                    file.write(block)
+                    if file.tell() >> 20 >= shown + 50:
+                        shown = file.tell() >> 20
+                        print(f"  {shown} МБ")
+                left = answer.length
+            if left:
+                raise OSError("файл пришёл не целиком")
+            part.replace(target)
+            return
+        except OSError as error:                                                   # сюда же попадают ошибки сайта и обрыв связи
+            if getattr(error, "code", 0) == 416:                                   # продолжать нечего: начинаем заново
+                part.unlink()
+            if attempt == tries - 1:
+                raise SystemExit(f"Не скачалось: {url}\n{error}\nЗапусти ещё раз, скачивание продолжится.")
+            time.sleep(5)
+
+
 def download():
+    for name, (url, md5) in FILES.items():
+        if (DATA / name).exists():
+            continue
+        print("Скачиваю", name)
+        fetch(url, DATA / name)
+        with open(DATA / name, "rb") as file:
+            same = hashlib.file_digest(file, "md5").hexdigest() == md5
+        if not same:
+            (DATA / name).unlink()
+            raise SystemExit(f"{name}: файл повреждён, запусти ещё раз.")
     for folder, (url, pattern) in SOURCES.items():
         target = DATA / folder
         if target.exists():
             continue
         print("Скачиваю", folder)
-        with urllib.request.urlopen(url) as answer:
-            archive = zipfile.ZipFile(io.BytesIO(answer.read()))
-        for name in archive.namelist():
-            if re.search(pattern, name):
-                archive.extract(name, target)
+        packed, fresh = DATA / "download.zip", target.with_name(target.name + ".new")
+        fetch(url, packed)
+        with zipfile.ZipFile(packed) as archive:
+            for name in archive.namelist():
+                if re.search(pattern, name):
+                    archive.extract(name, fresh)
+        fresh.rename(target)
+        packed.unlink()
 
 
 def find(folder, ending):
@@ -139,7 +185,7 @@ def arm_joints(points, side, size, exercise):
 
 
 def rehab26():
-    """REHAB26: 5 человек, обычная камера, 33 точки MediaPipe. Лицензия CC BY-NC 4.0. Как скачать, написано в README.
+    """REHAB26: 5 человек, обычная камера, 33 точки MediaPipe. Лицензия CC BY-NC 4.0.
     Приседания и руку назад берём с камеры сбоку, руку в сторону спереди."""
     exercises = {1: "arm_side", 6: "squat", 7: "arm_back"}
     kinds = {"ERR_KNEES_FORWARD": "knees_forward", "ERR_LIFTED_HEELS": "lifted_heels", "ERR_KNEES_INSIDE": "knees_inside",
@@ -211,7 +257,7 @@ def up_to(rep, height):
 
 
 def load(exercise):
-    if exercise == "squat":
+    if exercise in ("squat", "arm_side", "arm_back"):
         download()
     ready = {"squat": [rehab, ui_prmd, squat_camera, rehab26], "arm_side": [rehab26], "arm_back": [rehab26]}.get(exercise, [])
     reps = [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]
