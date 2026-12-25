@@ -256,11 +256,42 @@ def up_to(rep, height):
     return rep | dict(joints={name: xy[low] for name, xy in rep["joints"].items()}, height=height, session=f"{rep.get('session', rep['person'])}-{height}")
 
 
+PACK = HERE / "open_reps.npz"                  # нужные нам точки из открытых наборов, чтобы не качать 1,2 ГБ
+PACKED = ("squat", "arm_side", "arm_back")
+
+
+def pack():
+    """Собирает open_reps.npz из первоисточников. Нужно, только если меняем наборы."""
+    download()
+    reps = [rep for read in (rehab, ui_prmd, squat_camera, rehab26) for rep in read()]
+    names = sorted({rep["person"] for rep in reps if rep["source"] == "REHAB26"})
+    for rep in reps:                                                               # имена людей заменяем номерами
+        if rep["source"] == "REHAB26":
+            number = names.index(rep["person"]) + 1
+            rep |= dict(person=f"rehab26-{number}", session=f"{number}-{rep['session'].split('-')[1]}")
+    about = [{k: v for k, v in rep.items() if k != "joints"} | dict(names=list(rep["joints"]), frames=len(rep["joints"]["shoulder"])) for rep in reps]
+    points = np.concatenate([xy for rep in reps for xy in rep["joints"].values()]).astype("float32")
+    np.savez_compressed(PACK, points=points, about=json.dumps(about, ensure_ascii=False))
+
+
+def unpack():
+    with np.load(PACK) as file:
+        points, about, at = file["points"].astype(float), json.loads(str(file["about"])), 0
+    for rep in about:
+        names, frames = rep.pop("names"), rep.pop("frames")
+        yield rep | dict(joints={name: points[at + i * frames:at + (i + 1) * frames] for i, name in enumerate(names)})
+        at += len(names) * frames
+
+
 def load(exercise):
-    if exercise in ("squat", "arm_side", "arm_back"):
-        download()
-    ready = {"squat": [rehab, ui_prmd, squat_camera, rehab26], "arm_side": [rehab26], "arm_back": [rehab26]}.get(exercise, [])
+    if exercise in PACKED and not PACK.exists():
+        pack()
+    ready = [unpack] if exercise in PACKED else []
     reps = [rep for read in [*ready, recordings] for rep in read() if rep["exercise"] == exercise]
     if exercise == "arm_side":                                                     # в REHAB26 руку поднимают до 123-175 градусов, а в игре до 90
         return [up_to(rep, height) for height in HEIGHTS for rep in reps]
     return reps
+
+
+if __name__ == "__main__":
+    pack()

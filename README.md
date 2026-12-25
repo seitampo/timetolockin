@@ -197,10 +197,10 @@ npm run build      # dist/movemo.html: всё в одном файле, рабо
 | Шрифты Sofia Sans и Golos Text | OFL, `site/fonts/LICENSE-*` |
 | [UCOPhyRehab++](https://doi.org/10.5281/zenodo.17935737), R. Aguilar-Ortega и другие, Scientific Data 2026, повторы вырезала команда CoRehab (`data/ucophyrehab-reps`) | CC BY 4.0 |
 | Homestretch: L. Xiang, P. Kittithanyakorn, K. Adireksarn, K. Wongnongtaey, S. Xiong (`data/homestretch`) | CC BY 4.0 |
-| [REHAB24-6](https://zenodo.org/records/13305826), A. Černek, J. Sedmidubsky, P. Budikova и другие, SISAP 2024: на нём обучена модель приседания и выбран предел для голени. Самих данных здесь нет | **CC BY-NC 4.0, только некоммерческое использование** |
-| [UI-PRMD](https://webpages.uidaho.edu/ui-prmd/): на нём обучена модель, данных здесь нет | PDDL |
-| [REHAB26](https://zenodo.org/records/23018128), M. Janosova, P. Budikova, J. Sedmidubsky, 2026: на нём обучены модель плеча и модель приседания, данных здесь нет | CC BY-NC 4.0 |
-| [Приседания с камеры](https://zenodo.org/records/18859797), Zhiqiang Dai, 2026: на них обучена модель, данных здесь нет | CC BY 4.0 |
+| [REHAB24-6](https://zenodo.org/records/13305826), A. Černek, J. Sedmidubsky, P. Budikova и другие, SISAP 2024: на нём обучена модель приседания и выбран предел для голени. Точки суставов из приседаний в `ml/open_reps.npz` | **CC BY-NC 4.0, только некоммерческое использование** |
+| [UI-PRMD](https://webpages.uidaho.edu/ui-prmd/): на нём обучена модель, точки суставов в `ml/open_reps.npz` | PDDL |
+| [REHAB26](https://zenodo.org/records/23018128), M. Janosova, P. Budikova, J. Sedmidubsky, 2026: на нём обучены модель плеча и модель приседания, точки суставов в `ml/open_reps.npz` | CC BY-NC 4.0 |
+| [Приседания с камеры](https://zenodo.org/records/18859797), Zhiqiang Dai, 2026: на них обучена модель, точки суставов в `ml/open_reps.npz` | CC BY 4.0 |
 | [HaGRID](https://github.com/hukenovs/hagrid) и ещё три набора фотографий рук: по точкам с них подобран предел для касания. Фотографий здесь нет | у каждого своя |
 
-Из-за REHAB24-6 и REHAB26 модель `knee-model.js` можно использовать только некоммерчески. Часть пределов для ошибок взята из CoRehab (`data/homestretch/limits.json`) и ослаблена.
+Из-за REHAB24-6 и REHAB26 модель `knee-model.js` и файл `ml/open_reps.npz` можно использовать только некоммерчески. Часть пределов для ошибок взята из CoRehab (`data/homestretch/limits.json`) и ослаблена.
