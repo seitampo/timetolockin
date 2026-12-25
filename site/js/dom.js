@@ -17,6 +17,13 @@ export function el(tag, props = {}, ...children) {
   node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
+// Значки меню нарисованы линиями в квадрате 24 на 24
+const ICONS = { home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", progress: "M4 20V10M12 20V4M20 20v-7", program: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01", people: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6", done: "M5 13l4.5 4.5L19 7", more: "M6 9l6 6 6-6" };
+export function icon(name, label = null) {
+  const make = (tag, props) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [key, value] of Object.entries(props)) node.setAttribute(key, value); return node; };
+  const picture = make("svg", { viewBox: "0 0 24 24", class: "icon", ...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" }) });
+  picture.append(make("path", { d: ICONS[name] })); return picture;
+}
 export const button = (text, onclick, kind = "", props = {}) => el("button", { type: "button", class: kind, onclick, ...props }, text);
 
 // 1 повтор, 2 повтора, 5 повторов. В английском форм две: 1 rep, 2 reps
@@ -40,13 +47,14 @@ export const go = {};
 // Показывает экран. nav: какой пункт меню подчеркнуть, или null, если меню мешает (например, во время занятия)
 export function show(screen, nav, ...children) {
   document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
-  const item = (key, text) => button(text, go[key], "", nav === key ? { "aria-current": "page" } : {});
+  const item = (key, text) => button([icon(key), el("span", {}, text)], go[key], "", nav === key ? { "aria-current": "page" } : {});
   $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button(t`Взлёт`, go.home, "brand"), el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("progress", t`Прогресс`), item("program", t`Программа`), item("people", Store.player.name)), languageButton()].filter(Boolean)));
   $("page").replaceChildren(...children.filter(Boolean));
   if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
 }
 // Страница, открытая как blob (так делают некоторые окна просмотра), не может открыться заново с другим адресом: там кнопки нет
 export const languageButton = () => location.protocol === "blob:" ? null : button(OTHER.name, switchLanguage, "link language", { lang: OTHER.lang });
+export const panel = (...children) => el("section", { class: "panel" }, ...children);
 export const heading = (text) => el("h1", { tabindex: "-1" }, text);
 // Обычная страница с заголовком и, если нужно, кнопкой «Назад»
 export function page(title, { nav = null, back = null } = {}, ...children) {

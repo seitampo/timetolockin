@@ -2,7 +2,8 @@
 import { t } from "../i18n.js";
 import { AREAS, EXERCISES, areaOf, errorName, sideName } from "../exercises.js";
 import { Dates, Store, diaryCsv, examplePlayer, failsIn, isBackup, repsIn, streak, trainedDays, upgrade } from "../storage.js";
-import { button, choice, el, go, heading, page, plural, saveFile, show } from "../dom.js";
+import { button, choice, el, go, heading, page, panel, plural, saveFile, show } from "../dom.js";
+import { miniGame } from "../live.js";
 import { legend, lineChart, svg } from "../charts.js";
 
 const COLORS = { right: "#2f6df6", left: "#d9541a" };
@@ -21,21 +22,22 @@ export function openProgress() { render(Store.player, AREAS[Store.player.area].o
 
 function render(player, exercise) {
   const sessions = player.sessions.filter((s) => repsIn(s) > 0), example = player.example;
-  if (!sessions.length) return page(t`Прогресс`, { nav: "progress" }, el("p", { class: "lead" }, t`После первого занятия здесь появятся углы, боль и дни.`),
-    el("div", { class: "row" }, button(t`Посмотреть пример за месяц`, () => render(examplePlayer(), AREAS[player.area].order[0]), "primary"), button(t`Загрузить копию дневника`, importBackup)));
+  if (!sessions.length) return show("page", "progress", el("div", { class: "sheet" }, el("section", { class: "finish" },
+    el("div", {}, heading(t`Прогресс`), el("p", { class: "lead" }, t`После первого занятия здесь появятся углы, боль и дни.`),
+      el("div", { class: "row" }, button(t`Посмотреть пример за месяц`, () => render(examplePlayer(), AREAS[player.area].order[0]), "primary"), button(t`Загрузить копию дневника`, importBackup))), miniGame(AREAS[player.area].order[0], 1))));
 
   const area = areaOf(exercise), reps = sessions.reduce((n, s) => n + repsIn(s), 0), fails = sessions.reduce((n, s) => n + failsIn(s), 0), series = angles(sessions, exercise);
   const number = (value, label) => el("div", {}, el("b", {}, value), el("span", {}, label));
-  show("page", "progress", finding(series, exercise, example),
-    el("div", { class: "sheet" },
+  show("page", "progress", el("div", { class: "sheet" },
       example ? el("p", { class: "notice" }, t`Это придуманные данные. Они показывают, как будет выглядеть твой месяц. `, button(t`Вернуться к своим`, openProgress, "link")) : null,
       el("p", { class: "printOnly" }, t`${player.name}, ${player[area.side] === "both" ? area.sides.both : sideName(exercise, player[area.side])}. Напечатано ${Dates.text(Dates.key(), { day: "numeric", month: "long", year: "numeric" })}`),
       el("div", { class: "noPrint row" }, choice(t`Раздел`, Object.entries(AREAS).map(([key, { name }]) => [key, name]), EXERCISES[exercise].area, (key) => render(player, AREAS[key].order[0])), choice(t`Упражнение`, area.order.map((id) => [id, EXERCISES[id].name]), exercise, (id) => render(player, id))),
+      finding(series, exercise, example),
       el("div", { class: "numbers" }, number(String(trainedDays(player).length), t`дней с занятиями`), number(String(streak(player)), t`дней подряд сейчас`), number(String(reps), t`засчитано повторов`), number(`${Math.round((reps / (reps + fails)) * 100)}%`, t`попыток без ошибки`)),
-      el("div", { class: "charts" }, angleChart(series, exercise), painChart(sessions)),
+      el("div", { class: "charts" }, panel(angleChart(series, exercise)), panel(painChart(sessions))),
       el("p", { class: "small" }, t`Эти числа считает обычная камера, она может ошибаться. Смотри на общее направление, а не на разницу между двумя днями.`),
-      el("h2", {}, t`Дни за пять недель`), calendar(player),
-      el("details", {}, el("summary", {}, t`Все занятия таблицей`), sessionTable(sessions)),
+      panel(el("h2", {}, t`Дни за пять недель`), calendar(player)),
+      panel(el("details", {}, el("summary", {}, t`Все занятия таблицей`), sessionTable(sessions))),
       example ? null : el("div", { class: "row noPrint" }, button(t`Напечатать для врача`, () => { document.querySelector("details").open = true; print(); }), button(t`Скачать таблицу`, () => saveFile("vzlet-dnevnik.csv", `\ufeff${diaryCsv(player)}`, "text/csv")),
         button(t`Сохранить копию дневника`, () => saveFile("vzlet-kopiya.json", JSON.stringify(Store.data), "application/json")), button(t`Загрузить копию`, importBackup))));
 }

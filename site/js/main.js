@@ -35,6 +35,11 @@ addEventListener("keyup", (e) => {
   if (e.code === "Space") { if (practising()) e.preventDefault(); Practice.pressed = false; }
   if (e.code === "KeyE") Practice.mistake = false;
 });
+// Без клавиатуры то же самое делают пальцы на картинке: один двигает, два показывают ошибку
+for (const type of ["touchstart", "touchend", "touchcancel"]) $("stage").addEventListener(type, (e) => {
+  if (!practising()) return;
+  e.preventDefault(); Practice.pressed = e.targetTouches.length > 0; Practice.mistake = e.targetTouches.length > 1;
+}, { passive: false });
 addEventListener("blur", () => { Practice.pressed = Practice.mistake = false; });
 
 translatePage();

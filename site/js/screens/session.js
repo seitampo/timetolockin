@@ -2,8 +2,10 @@
 import { t } from "../i18n.js";
 import { CONFIG } from "../config.js";
 import { AREAS, EXERCISES, areaOf, sideName } from "../exercises.js";
-import { Dates, Store, failsIn, repsIn, streak, todayPlan } from "../storage.js";
-import { button, el, go, page, plural } from "../dom.js";
+import { Dates, Store, failsIn, levelOf, repsIn, streak, todayPlan, totalPoints } from "../storage.js";
+import { button, el, go, heading, page, panel, plural, show } from "../dom.js";
+import { miniGame } from "../live.js";
+import { weekStrip } from "./home.js";
 
 function painScale(label, onpick) {
   const box = el("div", { class: "scale", role: "group", "aria-label": label });
@@ -15,7 +17,7 @@ function addRest(player, day) { if (!player.restDays.includes(day)) player.restD
 // only: ключ одного упражнения, если выбрали только его
 export function openPain({ view, only = null }) {
   const area = only ? areaOf(only) : AREAS[Store.player.area], key = Object.keys(AREAS).find((k) => AREAS[k] === area);
-  const answer = el("div", { class: "answer", role: "status" });
+  const answer = el("div", { class: "panel answer", role: "status" });
   const restToday = () => button(t`Отдыхаю сегодня`, () => { addRest(Store.player, Dates.key()); go.home(); }, "primary");
   const pick = (pain) => {
     const light = pain >= CONFIG.pain.light, items = todayPlan(Store.player, pain, key).filter((i) => !only || i.exercise === only);
@@ -23,7 +25,7 @@ export function openPain({ view, only = null }) {
     else if (!items.length) answer.replaceChildren(el("p", { class: "lead" }, area.heavy), restToday());
     else answer.replaceChildren(el("p", { class: "lead" }, light ? t`Тогда сегодня легче: ${area.light}.` : t`Хорошо, занимаемся как обычно.`), button(Store.data.phone ? t`Подключить телефон` : t`Включить камеру`, () => go.workout({ practice: false, view, pain, only }), "primary"));
   };
-  page(area.now, { back: go.home }, painScale(t`Боль от 0 до 10`, pick), answer);
+  page(area.now, { back: go.home }, panel(painScale(t`Боль от 0 до 10`, pick)), answer);
 }
 
 export function openResult(session, { practice, finished, notice }) {
@@ -44,12 +46,14 @@ export function openResult(session, { practice, finished, notice }) {
     if (worse) addRest(player, tomorrow); else Store.save();
     advice.textContent = worse ? t`Завтра отдых, серия не сгорит. Если боль не пройдёт, ${area.show}.` : t`Хорошо. Если утром заболит сильнее, пропусти день.`;
   };
-  page(title, {}, notice ? el("p", { class: "notice" }, notice) : null,
+  const earned = !practice && reps ? session.points ? t`+${plural(session.points, t`очко`, t`очка`, t`очков`)}, ${plural(streak(player), t`день`, t`дня`, t`дней`)} подряд.` : t`Очки за сегодня уже получены раньше.` : null, focus = focusText(session);
+  show("page", null, el("div", { class: "sheet" },
+    el("section", { class: "finish" }, el("div", {}, heading(title), practice ? el("p", {}, t`Это была проба без камеры, в дневник она не записана.`) : weekStrip(player, session.day), earned ? el("p", { class: "lead" }, earned) : null), miniGame(session.items[0].exercise, levelOf(totalPoints(player)).level)),
+    notice ? el("p", { class: "notice" }, notice) : null,
     cards.length ? el("ul", { class: "results" }, cards) : el("p", { class: "lead" }, t`Ни одного повтора не было, поэтому в дневник ничего не записано.`),
-    el("p", { class: "lead" }, focusText(session)),
-    !practice && reps ? el("p", { class: "lead" }, session.points ? t`+${plural(session.points, t`очко`, t`очка`, t`очков`)}, ${plural(streak(player), t`день`, t`дня`, t`дней`)} подряд.` : t`Очки за сегодня уже получены раньше.`) : null,
-    practice ? el("p", { class: "small" }, t`Это была проба без камеры, в дневник она не записана.`) : reps || fails || session.stopped ? el("div", {}, el("h2", {}, area.after), painScale(t`Боль после занятия от 0 до 10`, pick)) : null,
-    practice ? null : advice, button(t`На главную`, go.home, "primary"));
+    focus ? el("p", { class: "lead" }, focus) : null,
+    practice || !(reps || fails || session.stopped) ? null : panel(el("h2", {}, area.after), painScale(t`Боль после занятия от 0 до 10`, pick), advice),
+    button(t`На главную`, go.home, "primary")));
 }
 
 // Одна вещь, над которой стоит поработать в следующий раз

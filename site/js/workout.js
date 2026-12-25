@@ -11,7 +11,7 @@ import { GAMES, ShowView } from "./games/index.js";
 import { KneeModel } from "./knee-model.js";
 import { Sound } from "./voice.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedArea } from "./storage.js";
-import { $, EMBEDDED, button, el, go, heading, page, show } from "./dom.js";
+import { $, EMBEDDED, button, el, go, heading, page, panel, show } from "./dom.js";
 import { drawFigure, figure, fit } from "./live.js";
 import { openConnect } from "./screens/connect.js";
 import { openResult } from "./screens/session.js";
@@ -19,6 +19,8 @@ import { openResult } from "./screens/session.js";
 export const Workout = { active: null };
 export const Practice = new PracticeBody();
 const Camera = new BodyCamera($("video")), Phone = new PhoneCamera();
+
+const TOUCH = matchMedia("(pointer: coarse)").matches;                        // нет клавиатуры: пробу без камеры ведут пальцем
 
 const PROBLEMS = {
   nobody: [t`Не вижу тебя`, t`Встань или сядь так, чтобы попасть в кадр целиком`],
@@ -46,16 +48,16 @@ export async function startWorkout({ practice, view, pain, only = null }) {
   Sound.muted = Store.data.muted; Sound.unlock();
   const bar = el("i");
   const linked = phone && !Phone.silent();                                              // телефон уже на связи с прошлого раза
-  if (linked && !(Phone.lastKind === kind)) page(t`Телефон переключается`, { back: stopQuietly }, el("p", { class: "lead" }, kind === "hand" ? t`Он загружает модель, которая видит пальцы, около 8 МБ.` : t`Он загружает модель, которая видит всё тело, около 9 МБ.`), el("p", { class: "small" }, t`Если долго ничего не происходит, посмотри на экран телефона.`));
+  if (linked && !(Phone.lastKind === kind)) page(t`Телефон переключается`, { back: stopQuietly }, panel(el("p", { class: "lead" }, kind === "hand" ? t`Он загружает модель, которая видит пальцы, около 8 МБ.` : t`Он загружает модель, которая видит всё тело, около 9 МБ.`), el("p", { class: "small" }, t`Если долго ничего не происходит, посмотри на экран телефона.`)));
   if (phone && !linked) { const ready = openConnect(Phone.link, stopQuietly, kind); Phone.link.open().then(() => { if (Workout.active === work) ready(); }, () => {}); }
-  else if (!practice && !phone) page(t`Включаю камеру`, { back: stopQuietly }, el("p", { class: "lead" }, t`Разреши доступ, если браузер спросит. ${kind === "hand" ? t`Сядь перед ноутбуком так, чтобы до камеры было примерно полметра.` : t`Поставь ноутбук на стол или стул в двух-трёх шагах от себя.`}`), el("div", { class: "loading" }, bar), el("p", { class: "small" }, t`В первый раз скачивается модель, которая находит ${kind === "hand" ? t`пальцы` : t`тело`} на картинке, около 23 МБ. Видео не записывается.`));
+  else if (!practice && !phone) page(t`Включаю камеру`, { back: stopQuietly }, panel(el("p", { class: "lead" }, t`Разреши доступ, если браузер спросит. ${kind === "hand" ? t`Сядь перед ноутбуком так, чтобы до камеры было примерно полметра.` : t`Поставь ноутбук на стол или стул в двух-трёх шагах от себя.`}`), el("div", { class: "loading" }, bar), el("p", { class: "small" }, t`В первый раз скачивается модель, которая находит ${kind === "hand" ? t`пальцы` : t`тело`} на картинке, около 23 МБ. Видео не записывается.`)));
   try { await source.start((share) => { bar.style.width = `${share * 100}%`; }, kind); }
   catch (error) {
     if (Workout.active !== work) return;
     source.stop(); Workout.active = null;
-    page(phone ? t`Телефон не подключился` : t`Камера не включилась`, { back: go.home }, el("p", { class: "lead" }, EMBEDDED ? t`В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome.` : phone ? t`Не получилось связаться с телефоном. Для этого нужен интернет и на телефоне, и здесь.` : CAMERA_ERRORS[error.name] || t`Что-то пошло не так: ${error.message || error}`),
+    page(phone ? t`Телефон не подключился` : t`Камера не включилась`, { back: go.home }, panel(el("p", { class: "lead" }, EMBEDDED ? t`В окне просмотра камера не работает. Скачай файл и открой его двойным щелчком в Chrome.` : phone ? t`Не получилось связаться с телефоном. Для этого нужен интернет и на телефоне, и здесь.` : CAMERA_ERRORS[error.name] || t`Что-то пошло не так: ${error.message || error}`),
       el("div", { class: "row" }, EMBEDDED ? null : button(t`Попробовать ещё раз`, () => startWorkout({ practice, view, pain, only }), "primary"),
-        button(phone ? t`Снимать ноутбуком` : t`Снимать телефоном`, () => { Store.data.phone = !phone; Store.save(); startWorkout({ practice, view, pain, only }); }), button(t`Посмотреть без камеры`, () => startWorkout({ practice: true, view, pain: null, only }))));
+        button(phone ? t`Снимать ноутбуком` : t`Снимать телефоном`, () => { Store.data.phone = !phone; Store.save(); startWorkout({ practice, view, pain, only }); }), button(t`Посмотреть без камеры`, () => startWorkout({ practice: true, view, pain: null, only })))));
     return;
   }
   if (Workout.active !== work) { if (!Workout.active) source.stop(); return; }         // нажали «Назад», пока грузилось
@@ -69,7 +71,8 @@ function beginItem() {
   work.scene = work.view === "game" ? new GAMES[item.exercise](level) : new ShowView(item.exercise, item.leg);
   Object.assign(work, { stage: "play", cue: null, endAt: null, problemSaid: 0, checksKey: null, advised: {} });
   $("exName").textContent = `${ex.name}${ex.oneSide ? `, ${sideName(ex.id, item.leg)}` : ""}`;
-  $("dots").replaceChildren(...Array.from({ length: item.reps }, () => el("i")));
+  for (const circle of $("ring").children) circle.setAttribute("pathLength", item.reps * 10);      // круг из стольких кусочков, сколько повторов
+  $("ring").firstElementChild.setAttribute("stroke-dasharray", "8.6 1.4");
   $("play").className = item.exercise; showMute();
   show("play", null);
   Sound.say(`${ex.name}. ${ex.place}.`, true);
@@ -140,7 +143,7 @@ function updateHud(now) {
   let title, note = "", tone = "";
   setText("reps", coach.repsDone, $("reps").firstChild); setText("reps", t` из ${coach.targetReps}`, $("reps").lastChild);
   setText("failed", coach.failedCount ? t`Не засчитано с ошибкой: ${coach.failedCount}` : "");
-  [...$("dots").children].forEach((dot, i) => { dot.className = i < coach.repsDone ? "done" : ""; });
+  $("ringDone").setAttribute("stroke-dasharray", `${"8.6 1.4 ".repeat(coach.repsDone)}0 ${coach.targetReps * 10}`);
 
   if (work.cue && work.cue.until < now) work.cue = null;
   if (coach.phase !== "done" && coach.problem && (!getReady || coach.phase === "trial" || silent)) {
@@ -148,12 +151,12 @@ function updateHud(now) {
     if (now - work.problemSaid > 8000) { work.problemSaid = now; Sound.say(title); }
   } else if (getReady) {
     title = coach.phase === "setup" ? ex.place : coach.phase === "still" ? t`Замри на секунду` : ex.trial;
-    note = coach.phase === "setup" ? ex.placeMore : coach.phase === "still" ? t`Запоминаю исходное положение` : work.practice ? t`Держи пробел, чтобы двигаться. Клавиша E (У) показывает ошибку` : t`Так я узнаю, как удобно тебе. Тянуть через боль не нужно`;
+    note = coach.phase === "setup" ? ex.placeMore : coach.phase === "still" ? t`Запоминаю исходное положение` : work.practice ? (TOUCH ? t`Держи палец на картинке, чтобы двигаться. Два пальца показывают ошибку` : t`Держи пробел, чтобы двигаться. Клавиша E (У) показывает ошибку`) : t`Так я узнаю, как удобно тебе. Тянуть через боль не нужно`;
     if (coach.phase === "setup" && coach.problem && now - work.problemSaid > 9000) { if (work.problemSaid) Sound.say(problemText(coach, coach.problem)[0]); work.problemSaid = now; }
   } else if (work.cue) ({ text: title, note, tone } = work.cue);
   else if (coach.step === "hold") { title = `${ex.hold}: ${Math.ceil(coach.holdSeconds - coach.holdTime)}`; tone = "good"; }
   else title = coach.step === "back" ? ex.down : upText(ex, coach.part);
-  if (!note && work.practice) note = t`Пробел двигает, E (У) показывает ошибку`;
+  if (!note && work.practice) note = TOUCH ? t`Палец на картинке двигает, два пальца показывают ошибку` : t`Пробел двигает, E (У) показывает ошибку`;
   else if (!note && coach.repsDone === 0 && work.view === "game") note = ex.story;
   setText("hint", title); setText("note", note); $("prompt").className = tone;
 
@@ -195,11 +198,11 @@ export function nextItem(skipped) {
   work.index += 1;
   if (work.index >= work.plan.length) return finishWorkout(false);
   const next = work.plan[work.index], ex = EXERCISES[next.exercise], same = work.plan[work.index - 1].exercise === next.exercise;
-  work.stage = "rest"; work.restLeft = CONFIG.restSeconds; work.clock = el("b", { class: "clock", role: "timer" }, String(CONFIG.restSeconds));
-  show("page", null, el("div", { class: `rest ${next.exercise}` },
-    el("div", {}, heading(t`Отдохни`), work.clock, el("p", { class: "lead" }, same ? t`Дальше то же самое, ${sideName(next.exercise, next.leg)}.` : t`Дальше: ${ex.name.toLowerCase()}. ${ex.place}. ${ex.placeMore}`),
+  work.stage = "rest"; work.restLeft = CONFIG.restSeconds; work.clock = el("div", { class: "clock", role: "timer" }, String(CONFIG.restSeconds));
+  show("page", null, el("div", { class: `split rest ${next.exercise}` },
+    el("div", { class: "words" }, heading(t`Отдохни`), work.clock, el("p", { class: "lead" }, same ? t`Дальше то же самое, ${sideName(next.exercise, next.leg)}.` : t`Дальше: ${ex.name.toLowerCase()}. ${ex.place}. ${ex.placeMore}`),
       el("div", { class: "row" }, button(t`Продолжить сейчас`, beginItem, "primary"), button(t`Закончить`, () => finishWorkout(false)), button(t`Больно, стоп`, () => finishWorkout(true), "danger"))),
-    figure(next.exercise, next.leg === "right")));
+    el("div", { class: "picture" }, figure(next.exercise, next.leg === "right"))));
   Sound.say(same ? t`Отдохни. Дальше ${sideName(next.exercise, next.leg)}` : t`Отдохни. Дальше ${ex.name}`, true);
 }
 
@@ -207,6 +210,7 @@ function restFrame(dt) {
   const work = Workout.active; work.restLeft -= dt;
   const left = String(Math.max(0, Math.ceil(work.restLeft)));
   if (work.clock.textContent !== left) work.clock.textContent = left;
+  work.clock.style.setProperty("--p", Math.max(0, work.restLeft / CONFIG.restSeconds));
   if (work.restLeft <= 0) beginItem();
 }
 

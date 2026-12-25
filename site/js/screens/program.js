@@ -2,7 +2,7 @@
 import { t } from "../i18n.js";
 import { AREAS, EXERCISES } from "../exercises.js";
 import { Store, planMinutes, todayPlan } from "../storage.js";
-import { button, choice, el, go, page, plural } from "../dom.js";
+import { button, choice, el, go, page, panel, plural } from "../dom.js";
 import { figure } from "../live.js";
 
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
@@ -21,8 +21,8 @@ export function openProgram() {
   });
   let sure = false;
   const remove = button(t`Удалить этого человека и его дневник`, () => { if (!sure) { sure = true; remove.textContent = t`Точно удалить? Вернуть будет нельзя`; return; } Store.removePlayer(player.id); go.home(); }, "link");
-  page(t`Программа`, { nav: "program" }, minutes, el("p", { class: "notice" }, t`Числа здесь временные, их ещё не проверил врач. Если врач назначил тебе другие, поставь их.`),
+  page(t`Программа`, { nav: "program" }, panel(minutes, el("p", { class: "notice" }, t`Числа здесь временные, их ещё не проверил врач. Если врач назначил тебе другие, поставь их.`),
     el("div", { class: "row" }, choice(t`Раздел`, Object.entries(AREAS).map(([key, { name }]) => [key, name]), player.area, (key) => { player.area = key; openProgram(); }),
-      choice(area.train, area.options.map(([key]) => [key, capital(area.sides[key])]), player[area.side], (side) => { player[area.side] = side; refresh(); })), el("ul", { class: "program" }, cards), remove);
+      choice(area.train, area.options.map(([key]) => [key, capital(area.sides[key])]), player[area.side], (side) => { player[area.side] = side; refresh(); }))), el("ul", { class: "program" }, cards), remove);
   refresh();
 }

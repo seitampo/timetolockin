@@ -2,7 +2,7 @@
 import { t } from "../i18n.js";
 import { AREAS } from "../exercises.js";
 import { Store, streak, weekPoints } from "../storage.js";
-import { button, choice, el, go, heading, languageButton, page, plural, show, storageNotice } from "../dom.js";
+import { button, choice, el, go, heading, languageButton, page, panel, plural, show, storageNotice } from "../dom.js";
 import { miniGame } from "../live.js";
 
 function personForm(onsave, submit) {
@@ -30,8 +30,8 @@ export function openPeople() {
   const list = [...Store.data.players].sort((a, b) => weekPoints(b) - weekPoints(a)).map((p) => el("li", {},
     el("div", {}, el("b", {}, p.name), t`${plural(weekPoints(p), t`очко`, t`очка`, t`очков`)} за 7 дней, ${plural(streak(p), t`день`, t`дня`, t`дней`)} подряд`),
     p.id === Store.data.current ? el("strong", {}, t`Сейчас занимается`) : button(t`Выбрать`, () => { Store.data.current = p.id; Store.save(); go.home(); })));
-  page(t`Кто занимается`, { nav: "people" }, el("ul", { class: "people" }, list),
+  page(t`Кто занимается`, { nav: "people" }, panel(el("ul", { class: "people" }, list)),
     el("p", { class: "small" }, t`Очки идут только за первое занятие дня, поэтому выигрывает тот, кто не пропускает, а не тот, кто перегружает себя.`),
-    el("h2", {}, t`Добавить человека`), personForm(go.home, t`Добавить`),
+    panel(el("details", {}, el("summary", {}, t`Добавить человека`), personForm(go.home, t`Добавить`))),
     window.PoseAssets ? null : el("p", { class: "small" }, t`Хочешь помочь обучить модель? `, el("a", { href: "record/" }, t`Записать свои повторы`), t`. Сохраняются только точки тела, без видео.`));
 }

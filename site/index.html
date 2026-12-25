@@ -23,8 +23,10 @@
     <canvas id="preview" role="img" aria-label="Что видит камера"></canvas>
     <div id="score">
       <p id="exName"></p>
-      <p id="reps"><b></b><span></span></p>
-      <div id="dots" aria-hidden="true"></div>
+      <div id="counter">
+        <svg id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" transform="rotate(-90 60 60)"/><circle id="ringDone" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"/></svg>
+        <p id="reps"><b></b><span></span></p>
+      </div>
       <p id="failed"></p>
     </div>
     <div id="controls">
