@@ -182,7 +182,7 @@ def main(what,frames,q,pc):
         if what=='joy':hd.mouth(h)
         for n_,a_ in(('rodw',((3,3,3),.2,.01,.25)),('brass',((12,)*3,.25,.006,.15,.24)),('grip',((34,)*3,.25,.006,.15,.75,0,3))):
             for m_ in [m_ for m_ in bpy.data.materials if m_.name.startswith(n_) and not m_.get('ok') and m_.users]:m_.name=n_+'x';detail(m_.name,*a_);m_['ok']=1;m_.name='done'
-        if LH is None:light([o for o in h.parts if o.type!='ARMATURE']+L.new);LH=bpy.data.collections['hero']
+        if LH is None:light([o for o in h.parts if o.type!='ARMATURE']+L.new);LH=bpy.data.collections['hero'];n0|={o for o in C.objects if o.type=='LIGHT'}
         for o in list(h.extra)+held:LH.objects.link(o)
         n_=f'{what}{i:02d}'
         if os.environ.get('TRUTH'):L.truth(n_+'-truth',os.environ['TRUTH'].split(','))
