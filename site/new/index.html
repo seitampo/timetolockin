@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Проба новых игр. Правила, камера и голос те же, что в приложении, другие только картинка и расположение -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Movemo: проба новых игр</title>
+<meta name="theme-color" content="#1a1650">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="new.css">
+</head>
+<body>
+<header id="top"></header>
+<main id="page"></main>
+
+<section id="play" hidden>
+  <div id="stage"><canvas id="scene" aria-hidden="true"></canvas></div>
+  <aside id="side">
+    <div id="score">
+      <p id="gameName"></p>
+      <div id="counter">
+        <svg id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle id="ringDone" cx="60" cy="60" r="52"/></svg>
+        <p id="reps"><b></b><span></span></p>
+      </div>
+      <p id="exName"></p>
+      <p id="failed"></p>
+    </div>
+    <canvas id="preview" role="img" aria-label="Что видит камера"></canvas>
+    <div id="controls">
+      <button type="button" id="mute"></button>
+      <button type="button" id="quit">Закончить</button>
+      <button type="button" id="pain" class="danger">Больно, стоп</button>
+    </div>
+  </aside>
+  <div id="prompt">
+    <div role="status"><strong id="hint"></strong><span id="note"></span></div>
+    <ul id="checks"></ul>
+  </div>
+</section>
+<video id="video" playsinline muted></video>
+
+<noscript>Для работы нужен JavaScript.</noscript>
+<script type="module" src="new.js"></script>
+</body>
+</html>

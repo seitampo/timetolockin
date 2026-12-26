@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../site/", import.meta.url)), certFile = fileURLToPath(new URL("../.cert.json", import.meta.url));
 const port = Number(process.argv[2] || 8000), phonePort = 8443;
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
 
 // Адреса ноутбука в сети Wi-Fi. Сети виртуальных машин пропускаем: телефон их не видит
 function addresses() {

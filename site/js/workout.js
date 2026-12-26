@@ -91,7 +91,7 @@ export function workoutFrame(dt, now) {
     drawPreview();
   }
   const area = fit($("scene"));
-  if (area && preparing(coach)) drawFigure(area.ctx, area.w, area.h, coach.exercise.id, coach.phase === "trial" ? now / 1000 : 0, coach.side === "right");
+  if (area && preparing(coach) && !work.scene.ownPrep) drawFigure(area.ctx, area.w, area.h, coach.exercise.id, coach.phase === "trial" ? now / 1000 : 0, coach.side === "right");
   else if (area) work.scene.draw(area.ctx, area.w, area.h, dt, coach);
   updateHud(now);
   if (work.endAt !== null && now > work.endAt) nextItem(false);
