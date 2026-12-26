@@ -171,7 +171,7 @@ function drawPreview() {
   if (!w) return;
   if (preview.width !== w || preview.height !== h) { preview.width = w; preview.height = h; }
   ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1);                                        // как в зеркале
-  if (source.video) ctx.drawImage(source.video, 0, 0, w, h); else { ctx.fillStyle = "#111736"; ctx.fillRect(0, 0, w, h); }   // видео с телефона сюда не приходит, рисуем только точки
+  if (source.video) ctx.drawImage(source.video, 0, 0, w, h); else { ctx.fillStyle = "#111736"; ctx.fillRect(0, 0, w, h); }   // телефон на связи через сервер: видео туда не отправляем, рисуем только точки
   if (source.points && coach.joints) {
     const { bones } = coach.body, j = coach.joints, wrong = coach.liveError || coach.mistake, error = wrong && coach.exercise.errors[wrong], bad = error ? error.parts : [];
     ctx.lineCap = "round"; ctx.lineWidth = w / 60;

@@ -1,9 +1,9 @@
-// Связь телефона и большого экрана. По ней идут только точки тела или кисти, видео остаётся на телефоне.
+// Связь телефона и большого экрана. По ней идут точки тела или кисти, а при прямой связи ещё и видео, чтобы человек видел себя в углу экрана.
 // Обратно экран говорит телефону, что искать на картинке: "pose" тело или "hand" кисть.
 //
 // Три пути, снаружи одинаковые:
 //   напрямую         PeerJS знакомит устройства по коду, дальше точки идут прямо между ними (WebRTC, зашифровано)
-//   через сервер     если сети разные и напрямую не вышло за 5 секунд, точки идут зашифрованными через relay.js
+//   через сервер     если сети разные и напрямую не вышло за 5 секунд, точки идут зашифрованными через relay.js. Видео на сервер не отправляем никогда
 //   без интернета    ноутбук сам работает сервером (npm start), телефон в той же сети Wi-Fi шлёт точки ему
 import { Peer } from "../vendor/peerjs.js";
 import { CONFIG } from "./config.js";
@@ -63,6 +63,13 @@ export class ScreenLink {
         link.on("open", () => link.send({ want: this.kind }));
         link.on("data", (packet) => { if (this.phone === link) this.onpacket(packet); });
       });
+      // Видео берём только от того телефона, который шлёт точки. 700 килобит в секунду хватает для угла экрана и не греет телефон
+      peer.on("call", (call) => {
+        if (!this.phone || call.peer !== this.phone.peer) return;
+        call.on("stream", (stream) => { this.video = this.video || Object.assign(document.createElement("video"), { muted: true, playsInline: true }); this.video.srcObject = stream; this.video.play().catch(() => {}); });
+        call.on("close", () => { if (this.video) this.video.srcObject = null; });
+        call.answer(undefined, { sdpTransform: (sdp) => sdp.replace(/(m=video.*\r\n(?:i=.*\r\n)?c=.*\r\n)/, "$1b=AS:700\r\n") });
+      });
       peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });   // уже подключённый телефон это не трогает
       peer.on("error", reject);                                                 // после open уже ничего не меняет
     });
@@ -72,9 +79,9 @@ const wait = (ms) => new Promise((_, reject) => { setTimeout(() => reject(new Er
 
 // ---------- телефон: шлёт точки ----------
 export class PhoneLink {
-  // onstate(true или false): экран на связи или нет. onwant("pose" или "hand"): что экран просит искать
-  constructor(code, onstate, onwant) {
-    this.code = code; this.onstate = onstate; this.onwant = (kind) => { if (kind === "pose" || kind === "hand") onwant(kind); }; this.ready = false; this.busy = false; this.closed = false; this.relays = [];
+  // onstate(true или false): экран на связи или нет. onwant("pose" или "hand"): что экран просит искать. stream: видео с камеры телефона
+  constructor(code, onstate, onwant, stream) {
+    this.stream = stream; this.code = code; this.onstate = onstate; this.onwant = (kind) => { if (kind === "pose" || kind === "hand") onwant(kind); }; this.ready = false; this.busy = false; this.closed = false; this.relays = [];
     if (LOCAL) { this.ready = true; return; }
     this._connect(); this._waitDirect();
   }
@@ -94,12 +101,19 @@ export class PhoneLink {
     };
     peer.on("open", () => {
       const link = peer.connect(PREFIX + this.code, { serialization: "json", reliable: false });
-      link.on("open", () => { this.link = link; this._closeRelays(); });
+      link.on("open", () => { this.link = link; this._closeRelays(); if (this.stream) this.call = peer.call(PREFIX + this.code, this.stream); });
       link.on("data", (message) => this.onwant(message && message.want));
       link.on("close", again); link.on("error", again);
       setTimeout(() => { if (!link.open) again(); }, 12000);
     });
     peer.on("error", again);                                                    // экран закрыт или нет сети: пробуем снова
+  }
+
+  // Камеру переключили: то же видео, но с другой камеры
+  show(stream) {
+    this.stream = stream;
+    const sender = this.call?.peerConnection?.getSenders().find((s) => s.track?.kind === "video");
+    if (sender) sender.replaceTrack(stream.getVideoTracks()[0]).catch(() => {});
   }
 
   // Отправляет кадр. Если прошлый ещё не ушёл, этот пропускаем: опоздавшие точки не нужны

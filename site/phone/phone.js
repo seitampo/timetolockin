@@ -23,7 +23,7 @@ async function open() {
   catch (error) { camera.stop(); status(CAMERA_ERRORS[error.name] || t`Камера не запустилась: ${error.message || error}`); return; }
   finally { $("open").disabled = false; $("bar").hidden = true; }
   status(""); shooting = true; $("welcome").hidden = true; $("shoot").hidden = false;
-  link = new PhoneLink(code, showLink, want); showLink(link.ready); keepAwake();
+  link = new PhoneLink(code, showLink, want, camera.stream); showLink(link.ready); keepAwake();
 }
 
 // Экран просит искать другое: загружаем нужную модель, связь при этом не рвётся
@@ -46,9 +46,11 @@ function close() {
   $("shoot").hidden = true; $("welcome").hidden = false; $("codeBox").hidden = false;
 }
 
+async function startAgain() { await camera.start(undefined, kind, facing); link.show(camera.stream); }
+
 // Не даём экрану телефона погаснуть, иначе камера выключится
 async function keepAwake() { try { awake = await navigator.wakeLock.request("screen"); } catch { awake = null; } }
-document.addEventListener("visibilitychange", () => { if (shooting && document.visibilityState === "visible") { keepAwake(); if (camera.lost) camera.start(undefined, kind, facing).catch(close); } });
+document.addEventListener("visibilitychange", () => { if (shooting && document.visibilityState === "visible") { keepAwake(); if (camera.lost) startAgain().catch(close); } });
 
 function draw() {
   const w = camera.width, h = camera.height;
@@ -69,7 +71,7 @@ function frame(now) {
 $("open").onclick = open; $("stop").onclick = close;
 $("flip").onclick = async () => {
   $("flip").disabled = true; facing = facing === "user" ? "environment" : "user";
-  try { await camera.start(undefined, kind, facing); } catch { close(); status(t`Эта камера не включилась, попробуй ещё раз`); }
+  try { await startAgain(); } catch { close(); status(t`Эта камера не включилась, попробуй ещё раз`); }
   $("flip").disabled = false;
 };
 addEventListener("hashchange", showCode);

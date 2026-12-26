@@ -12,7 +12,8 @@
 #gameName { font: 800 clamp(20px, 3.4vw, 40px)/1.1 "Golos Text", system-ui, sans-serif; } #exName { font: 500 clamp(12px, 1.3vw, 17px)/1.3 "Golos Text", system-ui, sans-serif; }
 #ring { display: none; } #counter { min-height: 0; margin: 2px 0; container-type: normal; } #reps { position: static; display: block; font: 800 clamp(18px, 2.8vw, 34px)/1.15 "Golos Text", system-ui, sans-serif; }
 #reps b, #reps span { font: inherit; color: inherit; } #failed { color: #ffd0c4; font-size: clamp(12px, 1.2vw, 16px); }
-#preview { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: max(18px, env(safe-area-inset-left)); width: clamp(104px, 15vw, 230px); height: auto; aspect-ratio: 4 / 3; min-height: 0; border: 3px solid #ffffffd9; border-radius: 16px; }
+#preview { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: max(18px, env(safe-area-inset-left)); width: auto; height: clamp(90px, 24vh, 270px); aspect-ratio: auto; min-height: 0; border: 3px solid #ffffffd9; border-radius: 16px; }
+#play:has(#checks > *) #preview { height: clamp(100px, 34vh, 370px); }          /* пока человек встаёт в кадр, ему важно видеть себя крупно */
 #controls { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
 #controls button, #controls .danger { min-height: 44px; border-radius: 22px; padding: 8px 16px; font: 600 15px/1.2 "Golos Text", system-ui, sans-serif; background: #1b1650cc; color: #fff; } #controls .danger { background: #9c1c22; border: 2px solid #ffffffb0; }
 #prompt, #prompt.good, #prompt.bad, #prompt.warn { position: absolute; left: 50%; translate: -50% 0; bottom: max(16px, env(safe-area-inset-bottom)); min-height: 0; padding: 10px 28px 12px; border-radius: 28px; background: #1b1650e6; color: #fff; text-align: center; width: max-content; max-width: min(40vw, 700px); gap: 6px; }
@@ -31,5 +32,5 @@
   #prompt, #prompt.good, #prompt.bad, #prompt.warn { top: calc(var(--top) + var(--tall) + 12px); bottom: auto; width: calc(100% - 24px); max-width: none; border-radius: 22px; padding: 14px 16px; }
   #prompt strong { font-size: clamp(26px, 7.6vw, 52px); } #prompt span, #checks li { font-size: clamp(15px, 4vw, 22px); }
   #controls { left: 12px; right: 12px; } #controls button, #controls .danger { flex: 1; min-height: 52px; padding: 6px; }
-  #preview { width: 28vw; bottom: auto; left: auto; right: 14px; top: max(14px, env(safe-area-inset-top)); } #gameName { font-size: 5.6vw; } #reps { font-size: 6vw; } #exName, #failed { font-size: 3.3vw; }
+  #preview, #play:has(#checks > *) #preview { width: auto; height: 21vw; bottom: auto; left: auto; right: 14px; top: max(14px, env(safe-area-inset-top)); } #gameName { font-size: 5.6vw; } #reps { font-size: 6vw; } #exName, #failed { font-size: 3.3vw; }
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Видео остаётся на телефоне. 0.peerjs.com помогает найти экран, broker.emqx.io или broker.hivemq.com передаёт зашифрованные точки, если сети разные -->
+<!-- Видео идёт на экран только напрямую. 0.peerjs.com помогает найти экран, broker.emqx.io или broker.hivemq.com передаёт зашифрованные точки, если сети разные -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; form-action 'none'">
 <title>Movemo: телефон снимает</title>
 <meta name="theme-color" content="#111736">
@@ -16,7 +16,7 @@
 <video id="video" playsinline muted></video>
 <main id="welcome">
   <h1>Телефон будет камерой</h1>
-  <p>Он найдёт тебя или твою ладонь на картинке и передаст на большой экран только точки. Видео останется здесь и не сохранится.</p>
+  <p>Он найдёт тебя или твою ладонь на картинке и покажет на большом экране. Видео идёт туда напрямую, минуя серверы, и нигде не сохраняется.</p>
   <label id="codeBox" for="code">Код с большого экрана<input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"></label>
   <button type="button" id="open" class="primary">Включить камеру</button>
   <div class="loading" id="bar" hidden><i></i></div>

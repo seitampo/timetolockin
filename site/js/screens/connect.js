@@ -16,7 +16,7 @@ export function openConnect(link, onback, kind) {
   show("page", null, el("div", { class: "split connect raise" },
     el("div", { class: "words" }, button(t`Назад`, onback, "link"), heading(t`Подключи телефон`),
       el("ol", { class: "steps" }, el("li", {}, t`Наведи камеру телефона на код и открой ссылку.`), el("li", {}, t`Нажми на телефоне «Включить камеру».`), el("li", {}, kind === "hand" ? t`Поставь телефон в полуметре от себя, чтобы он видел ладонь.` : t`Поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.`)),
-      el("p", { class: "small" }, t`Видео остаётся на телефоне. Сюда приходят только точки.`), el("div", { id: "manual" })), place));
+      el("p", { class: "small" }, t`Видео идёт с телефона прямо на этот экран, минуя серверы, и нигде не сохраняется.`), el("div", { id: "manual" })), place));
   return () => {                                                                // вызвать, когда link.url готов. Телефон откроется на том же языке, а буква h в конце ссылки говорит ему сразу загрузить модель кисти
     const [address, code] = link.url.split("#");
     place.replaceChildren(qrPicture(`${address}?lang=${LANG}#${code}${kind === "hand" ? "h" : ""}`));

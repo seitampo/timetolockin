@@ -23,6 +23,9 @@ export class PhoneCamera {
     if (frame.kind === this.kind) { this.next = frame; this.fresh = true; }
   }
 
+  // Живая картинка с телефона, если связь прямая. Иначе null, и в углу видны только точки
+  get video() { const video = this.link.video; return video?.srcObject?.active && video.readyState >= 2 && !this.silent() ? video : null; }
+
   silent(now = performance.now()) { return now - this.lastPacket > SILENT; }
   get ready() { return !this.silent() && this.lastKind === this.kind; }              // телефон на связи и уже ищет то, что нужно
   get lost() { return this.active && performance.now() - this.lastPacket > GONE; }
