@@ -117,7 +117,7 @@ node --test                 # в браузере те же числа, что �
 | `export.py` | обучает на всех и собирает `../site/js/knee-model.js` |
 | `model.js` | тот же расчёт для браузера, без весов |
 | `weights.json` | выученные числа |
-| `notebooks/movemo_model.ipynb` | **начни отсюда:** наборы, обучение и проверка нынешних моделей с графиками и объяснениями. Запускается в Jupyter без видеокарты, можно [открыть в Google Colab](https://colab.research.google.com/github/seitampo/timetolockin/blob/main/ml/notebooks/movemo_model.ipynb) |
+| `notebooks/movemo_model.ipynb` | **начни отсюда:** наборы, обучение и проверка нынешних моделей с объяснениями и 14 графиками. Графики сами сохраняются в `movemo-ml/charts` с русскими и английскими подписями. Запускается в Jupyter без видеокарты, можно [открыть в Google Colab](https://colab.research.google.com/github/seitampo/timetolockin/blob/main/ml/notebooks/movemo_model.ipynb) |
 | `notebooks/` | первые опыты: `knee_first_model.ipynb` (сидя и лёжа, ошибки искусственные) и `rules_vs_model.ipynb` (сравнение с простыми правилами). Открываются в Google Colab |
 
 ## Данные и лицензии
