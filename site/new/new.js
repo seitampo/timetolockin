@@ -7,7 +7,8 @@ import { drawLive } from "../js/live.js";
 import { Store } from "../js/storage.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
-import { FishingGame } from "./fishing.js";
+import { FishingGame, mirror } from "./fishing.js";
+import { Outfit, SLOTS } from "./wear.js";
 
 const LIST = [
   { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше.", story: "Присел, и герой прячется" },
@@ -23,13 +24,30 @@ function start(game, practice) {
   return startWorkout({ practice, view: "game", pain: null, only: game.id });
 }
 
+// Гардероб: слева герой в выбранном, справа вещи. Наряд меняется сразу
+function wardrobe() {
+  const slot = ({ id, name, items }) => {
+    const row = el("div", { class: "things", role: "group", "aria-label": name });
+    const draw = () => row.replaceChildren(...items.map(([item, title]) => button([el("img", { src: `img/wear/icon-${item}.webp`, alt: "" }), title], () => { Outfit.wear(id, item); draw(); row.querySelector('[aria-pressed="true"]').focus(); }, "", { "aria-pressed": String(Outfit.now[id] === item) })));
+    draw(); return el("div", {}, el("h3", {}, name), row);
+  };
+  return el("section", { class: "panel wardrobe" }, el("canvas", { id: "mirror", role: "img", "aria-label": "Герой в выбранной одежде" }),
+    el("div", {}, el("h2", {}, "Одень героя"), ...SLOTS.map(slot), el("p", { class: "small" }, "В рыбалке герой уже выходит в этом. Музей переделываем.")));
+}
+function drawMirror(time) {
+  const canvas = $("mirror"); if (!canvas || $("page").hidden) return;
+  const k = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  mirror(canvas.getContext("2d"), w, h, time);
+}
+
 function menu() {
   const card = (game) => el("li", {}, el("img", { src: game.cover, alt: "" }), el("div", {},
     el("h2", {}, game.name), el("p", {}, game.text),
     EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
     el("div", { class: "row" }, button("Играть", () => start(game, false), "primary"), button("Без камеры", () => start(game, true)))));
   const phone = choice("Чем снимать", [[false, "Камера этого устройства"], [true, "Телефон снимает, игра здесь"]], Store.data.phone, (on) => { Store.data.phone = on; });
-  show("page", null, el("div", { class: "sheet" }, el("header", {}, heading("Проба новых игр")), el("div", { class: "row" }, phone), el("ul", { class: "pick" }, LIST.map(card)),
+  show("page", null, el("div", { class: "sheet" }, el("header", {}, heading("Проба новых игр")), el("div", { class: "row" }, phone), el("ul", { class: "pick" }, LIST.map(card)), wardrobe(),
     el("p", { class: "small" }, "Это проба: в дневник ничего не записывается. Видео никуда не отправляется. Если больно, остановись.")));
 }
 Object.assign(go, { home: menu, workout: startWorkout });
@@ -38,7 +56,7 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  workoutFrame(dt, now); drawLive(dt, now / 1000);
+  workoutFrame(dt, now); drawLive(dt, now / 1000); drawMirror(now / 1000);
 }
 
 $("mute").onclick = toggleMute;

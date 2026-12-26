@@ -4,19 +4,20 @@ export const W = 1280, H = 720;                                          // ра
 const url = (name) => new URL(`img/${name}.webp`, import.meta.url).href;
 
 export class Frames {
-  constructor(sets) { this.sets = sets; this.images = {}; this.ready = false; }     // sets: { low: 24 } это low00 ... low23
+  constructor(sets, dresser = null, dressed = []) { this.dresser = dresser; this.dressed = new Set(dressed); this.sets = sets; this.images = {}; this.ready = false; }     // sets: { low: 24 } это low00 ... low23, dressed: наборы, где на героя надо надеть вещи
   load() {
     this.loading ??= Promise.all(Object.entries(this.sets).flatMap(([name, count]) => {
       this.images[name] = [];
       return Array.from({ length: count }, async (_, i) => { const image = new Image(); image.src = url(`${name}${String(i).padStart(2, "0")}`); await image.decode(); this.images[name][i] = image; });
-    })).then(() => { this.ready = true; }, () => { this.loading = null; });          // не скачалось: следующий кадр попробует ещё раз
+    })).then(() => this.dresser?.load()).then(() => { this.ready = true; }, () => { this.loading = null; });          // не скачалось: следующий кадр попробует ещё раз
     return this.loading;
   }
+  image(name, i) { const image = this.images[name][i]; return this.dressed.has(name) ? this.dresser.frame(name + String(i).padStart(2, "0"), image) : image; }
   // position дробный. smooth смешивает соседние кадры: годится там, где они почти одинаковы, иначе картинка двоится
   draw(ctx, name, position, [x, y, w, h] = [0, 0, W, H], { loop = false, smooth = false, alpha = 1 } = {}) {
-    const list = this.images[name], n = list.length, p = loop ? ((position % n) + n) % n : Math.max(0, Math.min(n - 1, position)), i = Math.floor(p), part = p - i, was = ctx.globalAlpha;
-    ctx.globalAlpha = was * alpha; ctx.drawImage(list[smooth ? i : Math.round(p) % n], x, y, w, h);
-    if (smooth && part > 0.02) { ctx.globalAlpha = was * alpha * part; ctx.drawImage(list[(i + 1) % n], x, y, w, h); }
+    const n = this.images[name].length, p = loop ? ((position % n) + n) % n : Math.max(0, Math.min(n - 1, position)), i = Math.floor(p), part = p - i, was = ctx.globalAlpha;
+    ctx.globalAlpha = was * alpha; ctx.drawImage(this.image(name, smooth ? i : Math.round(p) % n), x, y, w, h);
+    if (smooth && part > 0.02) { ctx.globalAlpha = was * alpha * part; ctx.drawImage(this.image(name, (i + 1) % n), x, y, w, h); }
     ctx.globalAlpha = was;
   }
 }
@@ -30,12 +31,14 @@ export class Clip {
       video.muted = video.playsInline = true; video.preload = "auto";
       const answer = await fetch(new URL(`img/${this.name}.${type}`, import.meta.url)); if (!answer.ok) throw new Error(answer.status);
       video.src = URL.createObjectURL(await answer.blob()); video.load(); this.video = video;
+      const seen = (_, about) => { this.shown = about.mediaTime; video.requestVideoFrameCallback(seen); }; video.requestVideoFrameCallback?.(seen);
     })().catch(() => { this.loading = null; });
     return this.loading;
   }
   // false значит, что ролик не загрузился или браузер не дал его включить: игра идёт дальше без него
   play() { if (!this.video) return false; this.stuck = false; this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
   stop() { this.video?.pause(); }
+  get frame() { return Math.max(0, Math.round((this.shown ?? this.video.currentTime - 0.02) * 24)); }        // какой кадр сейчас на экране, чтобы герой поверх ролика шёл в ногу
   get over() { return this.stuck || this.video.ended; }
   draw(ctx) { if (this.video.readyState >= 2) ctx.drawImage(this.video, 0, 0, W, H); }
 }
@@ -59,10 +62,10 @@ export const preparing = (coach) => Boolean(coach) && ["setup", "still", "trial"
 
 // Человечек справа показывает, как встать и что сделать
 export function showHow(ctx, w, h, frames, coach, time) {
-  const size = Math.min(w, h) * 0.36, x = w - size - Math.max(14, w * 0.03), y = (h - size) * 0.3, wave = coach.phase === "trial" ? Math.max(0, Math.min(1, 1.4 * Math.sin(time * 1.7 - 1) + 0.5)) * 2 : 0;
-  ctx.save(); ctx.fillStyle = "#fffaf0"; ctx.beginPath(); ctx.roundRect(x, y, size * 0.98, size * 1.04, size * 0.12); ctx.fill();
+  const size = Math.min(w, h) * 0.36, x = w - size - Math.max(14, w * 0.03), y = (h - size) * 0.3, wave = coach.phase === "trial" ? Math.max(0, Math.min(1, 1.4 * Math.sin(time * 1.7 - 1) + 0.5)) * 12 : 0;
+  ctx.save(); ctx.fillStyle = "#e6e9ff"; ctx.beginPath(); ctx.roundRect(x, y, size * 0.98, size * 1.04, size * 0.12); ctx.fill();
   if (coach.side === "right") { ctx.translate(2 * x + size * 0.98, 0); ctx.scale(-1, 1); }      // картинка как в зеркале
-  frames.draw(ctx, "how", wave, [x + size * 0.02, y + size * 0.02, size * 0.944, size]); ctx.restore();
+  frames.draw(ctx, "how", wave, [x + size * 0.05, y + size * 0.04, size * 0.88, size * 0.98]); ctx.restore();
 }
 
 export function loading(ctx, w, h) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(Math.min(w, h) * 0.06)}px "Golos Text", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("Загружаю картинки…", w / 2, h / 2); }

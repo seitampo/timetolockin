@@ -1,0 +1,60 @@
+// Гардероб. Герой нарисован без майки, обуви и ключа, каждая вещь лежит отдельной прозрачной картинкой со всеми кадрами.
+// Кадр собираем один раз и держим несколько последних, поэтому на скорость игры одежда почти не влияет.
+import { WEAR } from "./wear-data.js";
+
+// Новая вещь: добавить строку сюда, картинки и координаты сделает tools (wear.py и pack.py)
+export const SLOTS = [
+  { id: "top", name: "Одежда", items: [["jersey", "Красная майка"], ["bomber", "Мятный бомбер"]] },
+  { id: "shoes", name: "Обувь", items: [["trainers", "Жёлтые кроссовки"], ["keds", "Синие кеды"]] },
+  { id: "key", name: "Ключ", items: [["loop", "Заводной"], ["star", "Звёздный"]] },
+];
+const KEY = "movemo-outfit", first = () => Object.fromEntries(SLOTS.map((slot) => [slot.id, slot.items[0][0]]));
+
+function saved() {
+  const outfit = first();
+  try { const old = JSON.parse(localStorage.getItem(KEY)) || {}; for (const { id, items } of SLOTS) if (items.some(([item]) => item === old[id])) outfit[id] = old[id]; } catch { /* испорченная запись: начальный наряд */ }
+  return outfit;
+}
+export const Outfit = {
+  now: saved(), version: 0,
+  wear(slot, item) { this.now[slot] = item; this.version += 1; try { localStorage.setItem(KEY, JSON.stringify(this.now)); } catch { /* память браузера закрыта: наряд до перезагрузки */ } },
+};
+
+const sheets = new Map();                                                // картинки вещей, качаем только надетое
+function sheet(game, item) {
+  const name = `${game}-${item}`;
+  if (!sheets.has(name)) {
+    const images = Array.from({ length: WEAR[game][item].sheets }, (_, i) => { const image = new Image(); image.src = new URL(`img/wear/${name}-${i}.webp`, import.meta.url).href; return image; }), entry = { images, ready: false };
+    entry.loading = Promise.all(images.map((image) => image.decode())).then(() => { entry.ready = true; }, () => { sheets.delete(name); }); sheets.set(name, entry);
+  }
+  return sheets.get(name);
+}
+// Рисует одну вещь (или тело) на своём месте. Если на этом кадре её не видно, рисовать нечего
+function put(ctx, game, item, frame, k = 1) {
+  const at = WEAR[game][item][frame], { images, ready } = sheet(game, item);
+  if (at && ready) ctx.drawImage(images[at[6]], at[0], at[1], at[2], at[3], at[4] * k, at[5] * k, at[2] * k, at[3] * k);
+  return ready;
+}
+
+const KEEP = 6;                                                          // сколько собранных кадров держим
+export class Dresser {
+  constructor(game) { this.game = game; this.made = []; this.body = WEAR[game].body ? ["body"] : []; }
+  // Без одежды героя не показываем: не скачалось что-то, значит кадры ещё не готовы, игра попробует снова
+  async load() { const items = [...this.body, ...Object.values(Outfit.now)].map((item) => sheet(this.game, item)); await Promise.all(items.map((one) => one.loading)); if (!items.every((one) => one.ready)) throw new Error("одежда не скачалась"); }
+  // Нынешний наряд. Пока новая вещь качается, герой остаётся в прежнем
+  get items() { const wanted = Object.values(Outfit.now); if (!this.worn || wanted.every((item) => sheet(this.game, item).ready)) this.worn = wanted; return this.worn; }
+  // Герой поверх ролика: тело и вещи своими слоями. Кадры сняты в 1920 на 1080, сцена 1280 на 720
+  paint(ctx, name, i) { const frame = name + String(i).padStart(2, "0"); for (const item of [...this.body, ...this.items]) put(ctx, this.game, item, frame, 2 / 3); }
+  // Собранный кадр, где тело лежит вместе с куском фона
+  frame(name, image) {
+    const items = this.items;
+    const key = `${name} ${items}`, old = this.made.findIndex((one) => one.key === key);
+    if (old >= 0) { const [one] = this.made.splice(old, 1); this.made.push(one); return one.canvas; }
+    const canvas = this.made.length < KEEP ? document.createElement("canvas") : this.made.shift().canvas, ctx = canvas.getContext("2d");
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight; ctx.drawImage(image, 0, 0);
+    let whole = true;
+    for (const item of items) whole = put(ctx, this.game, item, name) && whole;
+    this.made.push({ key: whole ? key : "", canvas });
+    return canvas;
+  }
+}
