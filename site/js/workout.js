@@ -90,7 +90,7 @@ export function workoutFrame(dt, now) {
     for (const event of coach.update(source.time / 1000, source.points, source.width, source.height)) { work.scene.onEvent(event); onCoachEvent(event); }
     drawPreview();
   }
-  const area = fit($("scene"));
+  const area = fit($("scene"), work.scene?.ratio);
   if (area && preparing(coach) && !work.scene.ownPrep) drawFigure(area.ctx, area.w, area.h, coach.exercise.id, coach.phase === "trial" ? now / 1000 : 0, coach.side === "right");
   else if (area) work.scene.draw(area.ctx, area.w, area.h, dt, coach);
   updateHud(now);
@@ -126,7 +126,7 @@ function onCoachEvent(event) {
   }
   if (type === "done") {
     if (coach.enough) { cue(t`На это упражнение хватит`, t`Попыток было много, ${areaOf(ex.id).tired}`, "good", 5); work.endAt = performance.now() + 3600; return; }
-    Sound.play("win"); cue(t`Готово!`, "", "good", 5, false); Sound.say(t`Готово, молодец`, true); work.endAt = performance.now() + 2600;
+    Sound.play("win"); cue(t`Готово!`, "", "good", 5, false); Sound.say(t`Готово, молодец`, true); work.endAt = performance.now() + (work.scene.finale ?? 2600);
   }
 }
 

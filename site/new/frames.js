@@ -4,7 +4,7 @@ export const W = 1280, H = 720;                                          // ра
 const url = (name) => new URL(`img/${name}.webp`, import.meta.url).href;
 
 export class Frames {
-  constructor(sets) { this.sets = sets; this.images = {}; this.ready = false; }     // sets: { run: 33 } это run00 ... run32
+  constructor(sets) { this.sets = sets; this.images = {}; this.ready = false; }     // sets: { low: 24 } это low00 ... low23
   load() {
     this.loading ??= Promise.all(Object.entries(this.sets).flatMap(([name, count]) => {
       this.images[name] = [];
@@ -12,19 +12,38 @@ export class Frames {
     })).then(() => { this.ready = true; }, () => { this.loading = null; });          // не скачалось: следующий кадр попробует ещё раз
     return this.loading;
   }
-  // position дробный: между двумя кадрами плавно переходим, поэтому движение не скачет
-  draw(ctx, name, position, [x, y, w, h] = [0, 0, W, H], { loop = false, blend = true, alpha = 1 } = {}) {
+  // position дробный. smooth смешивает соседние кадры: годится там, где они почти одинаковы, иначе картинка двоится
+  draw(ctx, name, position, [x, y, w, h] = [0, 0, W, H], { loop = false, smooth = false, alpha = 1 } = {}) {
     const list = this.images[name], n = list.length, p = loop ? ((position % n) + n) % n : Math.max(0, Math.min(n - 1, position)), i = Math.floor(p), part = p - i, was = ctx.globalAlpha;
-    ctx.globalAlpha = was * alpha; ctx.drawImage(list[blend ? i : Math.round(p) % n], x, y, w, h);
-    if (blend && part > 0.02) { ctx.globalAlpha = was * alpha * part; ctx.drawImage(list[(i + 1) % n], x, y, w, h); }
+    ctx.globalAlpha = was * alpha; ctx.drawImage(list[smooth ? i : Math.round(p) % n], x, y, w, h);
+    if (smooth && part > 0.02) { ctx.globalAlpha = was * alpha * part; ctx.drawImage(list[(i + 1) % n], x, y, w, h); }
     ctx.globalAlpha = was;
   }
+}
+
+// Сцена, где едет вся картинка, лежит роликом: так она и чёткая, и лёгкая. Ролик рисуем на том же canvas
+export class Clip {
+  constructor(name) { this.name = name; }
+  load() {
+    this.loading ??= (async () => {
+      const video = document.createElement("video"), type = video.canPlayType('video/mp4; codecs="avc1.640028"') ? "mp4" : "webm";
+      video.muted = video.playsInline = true; video.preload = "auto";
+      const answer = await fetch(new URL(`img/${this.name}.${type}`, import.meta.url)); if (!answer.ok) throw new Error(answer.status);
+      video.src = URL.createObjectURL(await answer.blob()); video.load(); this.video = video;
+    })().catch(() => { this.loading = null; });
+    return this.loading;
+  }
+  // false значит, что ролик не загрузился или браузер не дал его включить: игра идёт дальше без него
+  play() { if (!this.video) return false; this.stuck = false; this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
+  stop() { this.video?.pause(); }
+  get over() { return this.stuck || this.video.ended; }
+  draw(ctx) { if (this.video.readyState >= 2) ctx.drawImage(this.video, 0, 0, W, H); }
 }
 
 // Картинка закрывает весь экран. Если экран узкий, края обрезаются, а место focus (доля ширины) остаётся видно
 export function cover(ctx, w, h, focus) {
   const k = Math.max(w / W, h / H), left = Math.min(0, Math.max(w - W * k, w / 2 - focus * W * k));
-  ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
+  ctx.imageSmoothingQuality = "high"; ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
 }
 
 export const near = (value, goal, dt, speed) => value + (goal - value) * (1 - Math.exp(-dt * speed));
@@ -42,7 +61,7 @@ export function showHow(ctx, w, h, frames, coach, time) {
   const size = Math.min(w, h) * 0.36, x = w - size - Math.max(14, w * 0.03), y = (h - size) * 0.3, wave = coach.phase === "trial" ? Math.max(0, Math.min(1, 1.4 * Math.sin(time * 1.7 - 1) + 0.5)) * 2 : 0;
   ctx.save(); ctx.fillStyle = "#fffaf0"; ctx.beginPath(); ctx.roundRect(x, y, size * 0.98, size * 1.04, size * 0.12); ctx.fill();
   if (coach.side === "right") { ctx.translate(2 * x + size * 0.98, 0); ctx.scale(-1, 1); }      // картинка как в зеркале
-  frames.draw(ctx, "how", wave, [x + size * 0.02, y + size * 0.02, size * 0.944, size], { blend: false }); ctx.restore();
+  frames.draw(ctx, "how", wave, [x + size * 0.02, y + size * 0.02, size * 0.944, size]); ctx.restore();
 }
 
 export function loading(ctx, w, h) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(Math.min(w, h) * 0.06)}px "Golos Text", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("Загружаю картинки…", w / 2, h / 2); }

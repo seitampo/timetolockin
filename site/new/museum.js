@@ -1,6 +1,6 @@
 // «Ночь в музее», приседание. Присел: герой прячется за тумбой. Держишь: луч камеры проходит мимо. Встал: перебегает дальше.
 // Перебежка заканчивается ровно той же картинкой, с которой началась, поэтому залы идут один за другим.
-import { Confetti, Frames, H, W, cover, dim, loading, near, preparing, reach, showHow } from "./frames.js";
+import { Confetti, Frames, H, W, cover, dim, loading, near, preparing, reach, showHow } from "./old/frames.js";
 
 const frames = new Frames({ home: 1, low: 14, idle: 8, err: 1, head: 25, beam: 12, run: 33, end: 1, how: 3 });
 const HERO = [0.12 * W, 0.26 * H, 0.34 * W, 0.64 * H], HEAD = [0.78 * W, 0, 0.22 * W, 0.3 * H], RUN = 2;      // куда ложатся вырезанные куски; секунд на перебежку
