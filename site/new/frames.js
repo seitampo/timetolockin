@@ -40,9 +40,10 @@ export class Clip {
   draw(ctx) { if (this.video.readyState >= 2) ctx.drawImage(this.video, 0, 0, W, H); }
 }
 
-// Картинка закрывает весь экран. Если экран узкий, края обрезаются, а место focus (доля ширины) остаётся видно
-export function cover(ctx, w, h, focus) {
-  const k = Math.max(w / W, h / H), left = Math.min(0, Math.max(w - W * k, w / 2 - focus * W * k));
+// Картинка закрывает весь экран. Если экран узкий, края обрезаются, а место focus (доля ширины) остаётся видно.
+// side: сколько запасной картинки нарисовано слева и справа от сцены. На широком окне видно её, а верх и низ не срезаются
+export function cover(ctx, w, h, focus, side = 0) {
+  const k = Math.max(w / (W + 2 * side), h / H), left = Math.min(side * k, Math.max(w - (W + side) * k, w / 2 - focus * W * k));
   ctx.imageSmoothingQuality = "high"; ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
 }
 
@@ -71,7 +72,7 @@ export class Confetti {
   constructor() { this.list = null; }
   draw(ctx, dt) {
     const colors = ["#ffd23d", "#ff4f6a", "#35d0c0", "#7a6cff", "#ffffff"];
-    this.list ??= Array.from({ length: 90 }, (_, i) => ({ x: Math.random() * W, y: -Math.random() * H, v: 200 + Math.random() * 220, a: Math.random() * 6, s: 3 + Math.random() * 5, c: colors[i % 5] }));
+    this.list ??= Array.from({ length: 110 }, (_, i) => ({ x: Math.random() * (W + 320) - 160, y: -Math.random() * H, v: 200 + Math.random() * 220, a: Math.random() * 6, s: 3 + Math.random() * 5, c: colors[i % 5] }));
     for (const bit of this.list) {
       bit.y += bit.v * dt; bit.a += dt * bit.s; ctx.fillStyle = bit.c; ctx.save(); ctx.translate(bit.x + Math.sin(bit.a) * 14, bit.y); ctx.rotate(bit.a); ctx.scale(1, Math.cos(bit.a * 1.7)); ctx.fillRect(-9, -5, 18, 10); ctx.restore();
     }

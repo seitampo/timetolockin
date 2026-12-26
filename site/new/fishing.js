@@ -7,7 +7,8 @@ const frames = new Frames({ bg: 1, sidle: 12, pull: 28, hold: 8, whip: 18, serr:
 const { hero: HERO, joy: JOY, door: DOOR, foam: FOAM } = BOX;            // где на сцене лежат вырезанные куски
 // Точка мира Blender на картинке: x вправо, z вверх, y в глубину. Камера стоит в (-1.4, -20, 2.3)
 const unit = (y) => W * 1.2778 / (20 + y);                               // сколько точек картинки в одной единице мира
-const place = (x, z, y = -1.5) => [W / 2 + (x + 1.4) * unit(y), H / 2 - (z - 2.3) * unit(y) - 0.075 * W];
+const place = (x, z, y = -1.5) => [W / 2 + (x + 1.4) * unit(y), H / 2 - (z - 2.3) * unit(y) - 0.055 * W];
+const SIDE = 160;                                                       // фон шире сцены на столько с каждой стороны: окно браузера бывает очень широким
 const wave = (x) => 0.11 * Math.sin(x * 0.7 - 0.6) + 0.06 * Math.sin(x * 1.7 + 2.16) + 0.03 * Math.sin(x * 3.1 - 4.08);      // край воды у стекла
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), clamp = (t) => Math.max(0, Math.min(1, t)), soft = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 
@@ -16,7 +17,7 @@ const SLOTS = [[-0.45, 0.8], [0.42, 0.82], [0, 0.86], [-0.46, 1.14], [0.44, 1.12
 const HANG = 0.75, DROP = 0.95, LAND = 1.25, FRIDGE = { hang: 1, drop: 1.05, land: 1.4, open: 1.75 };                   // секунды после повтора
 
 // Дальше рисуем только то, что ниже края воды (до y = H) или выше него (до y = -H)
-function shore(ctx, y) { ctx.beginPath(); for (let i = -10; i <= 7.5; i += 0.25) ctx.lineTo(...place(i, wave(i) - 0.05, -2.43)); ctx.lineTo(W + 50, y); ctx.lineTo(-50, y); ctx.clip(); }
+function shore(ctx, y) { ctx.beginPath(); for (let i = -12; i <= 9; i += 0.25) ctx.lineTo(...place(i, wave(i) - 0.05, -2.43)); ctx.lineTo(W + 250, y); ctx.lineTo(-250, y); ctx.clip(); }
 
 export class FishingGame {
   static load() { return frames.load(); }
@@ -43,9 +44,9 @@ export class FishingGame {
     if (this.fly) this.fly.t += dt;
     if (!this.fly || (!this.fly.fridge && this.fly.t > DROP)) this.shade = near(this.shade, 1, dt, 3);
 
-    ctx.save(); cover(ctx, w, h, 0.5);
+    ctx.save(); cover(ctx, w, h, 0.5, SIDE);
     if (stands) { const jolt = Math.exp(-(fridge - FRIDGE.land) * 7) * 12; ctx.translate(0, Math.sin((fridge - FRIDGE.land) * 45) * jolt); }        // холодильник встал, причал тряхнуло
-    frames.draw(ctx, "bg", 0);
+    frames.draw(ctx, "bg", 0, [-SIDE, 0, W + 2 * SIDE, H]);
     this.fishes(ctx);
     const tip = this.hero(ctx, dt, tight, stands);
     if (!coach || (working && coach.repsDone === 0 && !coach.mistake) || preparing(coach)) this.dream(ctx, 1 - clamp((this.pull - 0.1) * 6));
@@ -113,8 +114,8 @@ export class FishingGame {
     for (const { item, at: [x, z], bounce } of list.sort((a, b) => b.at[1] - a.at[1])) this.sprite(ctx, frames.images.item[item], place(CRATE + x, FLOOR + z + bounce, -0.4), 2.6 * 0.52 * unit(-0.4), x * 0.7);
     if (falling && this.fly.t > LAND + 0.5) this.land();
     if (!this.crate.length && !falling) return;
-    const [x0, y0] = place(CRATE - 0.81, FLOOR + 0.95, -0.92), [x1, y1] = place(CRATE + 0.81, FLOOR + 0.02, -0.92), k = frames.images.bg[0].naturalWidth / W;
-    ctx.drawImage(frames.images.bg[0], x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
+    const [x0, y0] = place(CRATE - 0.81, FLOOR + 0.95, -0.92), [x1, y1] = place(CRATE + 0.81, FLOOR + 0.02, -0.92), k = frames.images.bg[0].naturalWidth / (W + 2 * SIDE);
+    ctx.drawImage(frames.images.bg[0], (x0 + SIDE) * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
   }
 
   // Улов вылетает из воды и подлетает на леске к ящику. Холодильник тяжёлый: летит выше, встаёт на причал и открывается
@@ -132,7 +133,7 @@ export class FishingGame {
       if (dust < 1) for (let i = 0; i < 12; i += 1) { const side = i % 2 ? 1 : -1, [x, y] = place(side * (0.95 + (0.3 + 0.12 * i) * dust ** 0.5), FLOOR + 0.12 + 0.25 * dust * ((i * 0.37) % 1), -1); ctx.fillStyle = "#fff6e8"; ctx.globalAlpha = 1 - dust; ctx.beginPath(); ctx.arc(x, y, (7 + (i * 5) % 9) * (1 - 0.4 * dust), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
       return;
     }
-    const p = soft(t / FRIDGE.hang), fall = clamp((t - FRIDGE.drop) / (FRIDGE.land - FRIDGE.drop)) ** 2, stand = FLOOR + 0.1 + 1.7, x = BITE[0] + (0.05 - BITE[0]) * p, z = -1.6 + (stand + 1.1 + 1.6) * p + 0.9 * Math.sin(Math.PI * p) - 1.1 * fall, size = 4.2 * unit(-0.5), at = place(x, z, -0.5);
+    const p = soft(t / FRIDGE.hang), fall = clamp((t - FRIDGE.drop) / (FRIDGE.land - FRIDGE.drop)) ** 2, stand = FLOOR + 0.1 + 1.7, x = BITE[0] + (0.05 - BITE[0]) * p, z = -1.6 + (stand + 0.7 + 1.6) * p + 0.5 * Math.sin(Math.PI * p) - 0.7 * fall, size = 4.2 * unit(-0.5), at = place(x, z, -0.5);
     this.held = [at[0], at[1] - size * 0.38];
     ctx.save(); shore(ctx, -H); this.sprite(ctx, frames.images.fr[0], at, size, 0.5 * (1 - p) + 0.08 * Math.sin(t * 8) * (1 - fall)); ctx.restore();
   }
