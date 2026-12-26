@@ -84,6 +84,10 @@ export class RelayScreen {
     await new Promise((resolve) => { const timer = setInterval(() => { if (this.channel.ready) { clearInterval(timer); resolve(); } }, 100); });
     this.announce(); setInterval(this.announce, 2000);
   }
+  // Новости занятия: шифруем тем же ключом, прочитать их может только подключённый телефон
+  async say(news) {
+    if (this.current) this.channel.send(topic(this.code, "screen"), await seal(await this.keys.get(this.current), this.pair.open, news));
+  }
   async _receive(message) {
     const phone = String(message.slice(0, PUBLIC));
     if (!this.keys.has(phone)) { this.keys.set(phone, sharedKey(this.pair.secret, message.slice(0, PUBLIC))); this.current = phone; }
@@ -93,11 +97,12 @@ export class RelayScreen {
 
 // Телефон ждёт ключ экрана и потом шлёт ему зашифрованные кадры
 export class RelayPhone {
-  constructor(url, code, onwant) { this.url = url; this.code = code; this.onwant = onwant; this.heard = -Infinity; this.last = 0; this._start(); }
+  constructor(url, code, onwant, onnews) { this.url = url; this.code = code; this.onwant = onwant; this.onnews = onnews; this.heard = -Infinity; this.last = 0; this._start(); }
   async _start() {
     this.pair = await keyPair();
     if (this.closed) return;
     this.channel = new Channel(this.url, topic(this.code, "screen"), async (message) => {
+      if (message.length > PUBLIC + IV) { if (this.key && String(message.slice(0, PUBLIC)) === this.screen) this.onnews(await unseal(this.key, message).catch(() => null)); return; }   // не расшифровалось: это не нам
       if (message.length !== PUBLIC + 1) return;
       const open = message.slice(0, PUBLIC);
       if (String(open) !== this.screen) { this.screen = String(open); this.key = await sharedKey(this.pair.secret, open); }

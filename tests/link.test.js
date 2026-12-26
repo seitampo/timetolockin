@@ -1,8 +1,8 @@
 // Связь с телефоном: кадр доходит без потерь, неровная сеть и пропавший телефон не ломают счёт
 import test from "node:test";
 import assert from "node:assert";
-globalThis.location = { hostname: "example.com" };                 // link.js смотрит на адрес страницы
-const { packFrame, unpackFrame } = await import("../site/js/link.js");
+globalThis.location = { hostname: "example.com", origin: "https://example.com" };                 // link.js смотрит на адрес страницы
+const { packFrame, readCode, unpackFrame } = await import("../site/js/link.js");
 const { PhoneCamera } = await import("../site/js/phone-camera.js");
 const { mannequinPoints } = await import("../site/js/mannequin.js");
 const { Coach } = await import("../site/js/coach.js");
@@ -50,7 +50,7 @@ test("три повтора по неровной сети засчитаны", 
   assert.equal(coach.reps.length, 3); assert.equal(coach.failedCount, 0); assert.equal(coach.misses, 0);
 });
 
-const { keyPair, sharedKey, seal, unseal, mqttPacket, mqttParse } = await import("../site/js/relay.js");
+const { RelayPhone, RelayScreen, keyPair, sharedKey, seal, unseal, mqttPacket, mqttParse } = await import("../site/js/relay.js");
 test("через чужой сервер: экран читает кадр, посторонний нет, подделка отвергается", async () => {
   const screen = await keyPair(), phone = await keyPair(), stranger = await keyPair(), frame = packFrame(7, points, 640, 480);
   const message = await seal(await sharedKey(phone.secret, screen.open), phone.open, frame), open = message.slice(0, 65);
@@ -66,4 +66,33 @@ test("сообщения MQTT собираются из кусков любой 
     for (let i = 0; i < stream.length; i += size) { const r = mqttParse(Uint8Array.from([...rest, ...stream.slice(i, i + size)])); rest = r.rest; got.push(...r.packets); }
     assert.deepEqual(got.map((p) => p.type), [3, 13, 3]); assert.deepEqual([...got[0].payload], [...long]); assert.deepEqual([...got[2].payload], [1, 2]); assert.equal(rest.length, 0);
   }
+});
+
+test("код с экрана: наш принимаем, камеру и домашний адрес открываем, чужой нет", () => {
+  assert.deepEqual(readCode("482 915"), { code: "482915" }); assert.deepEqual(readCode("https://example.com/?lang=ru#482915"), { code: "482915" }); assert.deepEqual(readCode(`${CONFIG.site}?lang=en#482915`), { code: "482915" });
+  assert.deepEqual(readCode(`${CONFIG.site}phone/?lang=ru#482915h`), { url: `${CONFIG.site}phone/?lang=ru#482915h` });      // занятие выбрали на ноутбуке, телефон только снимает
+  assert.deepEqual(readCode("https://192.168.0.5:8443/?lang=ru#482915"), { url: "https://192.168.0.5:8443/?lang=ru#482915" });
+  for (const bad of ["", "48291", "4829155", "https://evil.com/#482915", "https://192.168.0.5.evil.com/#482915", "http://192.168.0.5/#482915", "javascript:alert(1)#482915", `${CONFIG.site}#abc`]) assert.equal(readCode(bad), null, bad);
+});
+test("через чужой сервер: кадр доходит до экрана, новости занятия до телефона", async (context) => {
+  const rooms = new Map(), sent = [];                                    // сервер MQTT в памяти: кто на какую тему подписан
+  class Socket {
+    bufferedAmount = 0;
+    constructor() { setTimeout(() => this.onopen()); }
+    send(bytes) {
+      const type = bytes[0] >> 4, at = bytes[1] < 128 ? 2 : 3, name = (i) => Buffer.from(bytes.slice(i + 2, i + 2 + bytes[i] * 256 + bytes[i + 1])).toString(), reply = (socket, data) => setTimeout(() => socket.onmessage({ data: Uint8Array.from(data).buffer }));
+      if (type === 1) reply(this, [0x20, 2, 0, 0]);
+      if (type === 8) { rooms.set(name(at + 2), this); reply(this, [0x90, 3, 0, 1, 0]); }
+      if (type === 3) { sent.push(Buffer.from(bytes).toString("latin1")); const other = rooms.get(name(at)); if (other) reply(other, bytes); }
+    }
+    close() {}
+  }
+  context.mock.timers.enable({ apis: ["setInterval"] }); const real = globalThis.WebSocket; globalThis.WebSocket = Socket; context.after(() => { globalThis.WebSocket = real; });
+  const until = async (ready) => { for (let i = 0; i < 200 && !ready(); i += 1) { context.mock.timers.tick(100); await new Promise((r) => { setTimeout(r, 2); }); } assert.ok(ready()); };
+  const packets = [], news = [], screen = new RelayScreen("wss://test", "482915", (p) => packets.push(p)); screen.open();
+  await until(() => screen.channel?.ready);
+  const phone = new RelayPhone("wss://test", "482915", () => {}, (n) => news.push(n)); await until(() => phone.ready);
+  await phone.send({ t: 100, job: "занятие" }); await until(() => packets.length); assert.deepEqual(packets[0], { t: 100, job: "занятие" });
+  await screen.say({ stage: "work", title: "secret" }); await until(() => news.length); assert.deepEqual(news[0], { stage: "work", title: "secret" });
+  assert.ok(!sent.some((text) => text.includes("secret"))); phone.close();
 });

@@ -2,6 +2,13 @@
 // Имена людей вставляем только как текст (el делает это сам), поэтому имя не может сломать страницу.
 import { LANG, OTHER, switchLanguage, t } from "./i18n.js";
 import { Store } from "./storage.js";
+import { EXERCISES } from "./exercises.js";
+import { movePicture } from "./moves.js";
+
+// Телефон в руке. На нём снизу меню, а большим экраном он не бывает
+export const HANDHELD = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
+// Телевизор: управлять с пульта неудобно, поэтому сразу показываем код для телефона
+export const TV = /SMART-?TV|Tizen(?!.*Mobile)|Web0S|WebOS|NetCast|BRAVIA|AFT[A-Z]|Google ?TV|Android ?TV|HbbTV|VIDAA|CrKey/i.test(navigator.userAgent);
 
 export const $ = (id) => document.getElementById(id);
 
@@ -14,15 +21,24 @@ export function el(tag, props = {}, ...children) {
     else if (key === "class") node.className = value;
     else node.setAttribute(key, value === true ? "" : value);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-// Значки меню нарисованы линиями в квадрате 24 на 24
-const ICONS = { home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", progress: "M4 20V10M12 20V4M20 20v-7", program: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01", people: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6", done: "M5 13l4.5 4.5L19 7", more: "M6 9l6 6 6-6" };
+// Значки в квадрате 24 на 24. Каждый это список линий; "+" в начале значит закрасить целиком, а не обвести
+const ICONS = {
+  home: ["M3 11 12 3l9 8v10h-6v-7H9v7H3z"], program: ["M2 6l2.4 2.4L8 4M11 6.4h11M2 13l2.4 2.4L8 11M11 13.4h11M2 20l2.4 2.4L8 18M11 20.4h11"], progress: ["M3.5 21 7 14M10 21l5.5-11M16.5 21 23 8"],
+  settings: ["M2 7h11M19 7h3M2 17h3M11 17h11", "M13 3.5h5v7h-5zM5 13.5h5v7H5z"], qr: ["M2 8V2h6M16 2h6v6M22 16v6h-6M8 22H2v-6", "M6.5 6.5h4v4h-4zM13.5 6.5h4v4h-4zM6.5 13.5h4v4h-4z", "+M13 13h2.5v2.5H13zM15.5 15.5H18V18h-2.5z"],
+  play: ["+M5 2.5 21 12 5 21.5z"], pause: ["+M5 3h5v18H5zM14 3h5v18h-5z"], stop: ["+M4 4h16v16H4z"], left: ["M16 3 7 12l9 9"], right: ["M8 3l9 9-9 9"], done: ["M3.5 12.5 9.5 18 21 5.5"], close: ["M4 4l16 16M20 4 4 20"],
+  sound: ["M2 9v6h5l6 5V4L7 9z", "M17 8l1.5 4-1.5 4M20.5 5l2 7-2 7"], mute: ["M2 9v6h5l6 5V4L7 9z", "M16 9l6 6M22 9l-6 6"], phone: ["M6 2h12v20H6zM10 18.5h4"], flip: ["M3 10V6h15M14 2l4 4-4 4M21 14v4H6M10 22l-4-4 4-4"],
+};
 export function icon(name, label = null) {
   const make = (tag, props) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [key, value] of Object.entries(props)) node.setAttribute(key, value); return node; };
-  const picture = make("svg", { viewBox: "0 0 24 24", class: "icon", ...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" }) });
-  picture.append(make("path", { d: ICONS[name] })); return picture;
+  const picture = make("svg", { viewBox: "0 0 24 24", class: `icon ${name}`, ...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" }) });
+  picture.append(...ICONS[name].map((d) => make("path", d[0] === "+" ? { d: d.slice(1), class: "solid" } : { d }))); return picture;
+}
+// Герой показывает упражнение. Для кисти его варежки не подходят, там рисунок руки
+export function picture(exercise) {
+  return el("div", { class: `pic ${exercise}`, "aria-hidden": "true" }, EXERCISES[exercise].body === "hand" ? movePicture(exercise) : null);
 }
 export const button = (text, onclick, kind = "", props = {}) => el("button", { type: "button", class: kind, onclick, ...props }, text);
 
@@ -44,21 +60,24 @@ export function choice(label, options, value, onpick) {
 // Куда можно перейти. Сами экраны записывает сюда main.js, поэтому файлы экранов не зависят друг от друга
 export const go = {};
 
-// Показывает экран. nav: какой пункт меню подчеркнуть, или null, если меню мешает (например, во время занятия)
+// Показывает экран. screen: имя, от которого зависит расположение. nav: какой пункт меню подчеркнуть, или null, если меню мешает (например, во время занятия)
 export function show(screen, nav, ...children) {
   document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
   const item = (key, text) => button([icon(key), el("span", {}, text)], go[key], "", nav === key ? { "aria-current": "page" } : {});
-  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button("Movemo", go.home, "brand"), el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("progress", t`Прогресс`), item("program", t`Программа`), item("people", Store.player.name)), languageButton()].filter(Boolean)));
+  $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button(["Movemo", el("i")], go.home, "brand"), button(icon("settings"), go.settings, "gear", { "aria-label": t`Настройки` }),
+    el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("program", t`Программа`), item("progress", t`Прогресс`))]));
   $("page").replaceChildren(...children.filter(Boolean));
   if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
 }
 // Страница, открытая как blob (так делают некоторые окна просмотра), не может открыться заново с другим адресом: там кнопки нет
 export const languageButton = () => location.protocol === "blob:" ? null : button(OTHER.name, switchLanguage, "link language", { lang: OTHER.lang });
 export const panel = (...children) => el("section", { class: "panel" }, ...children);
+// Знак Movemo на экранах без меню
+export const logo = () => el("p", { class: "brand" }, "Movemo", el("i"));
 export const heading = (text) => el("h1", { tabindex: "-1" }, text);
 // Обычная страница с заголовком и, если нужно, кнопкой «Назад»
 export function page(title, { nav = null, back = null } = {}, ...children) {
-  show("page", nav, el("div", { class: "sheet" }, el("header", {}, back && el("div", {}, button(t`Назад`, back, "link")), heading(title)), ...children));
+  show("page", nav, el("div", { class: "sheet" }, el("header", {}, back && button([icon("left"), t`Назад`], back, "back"), heading(title)), ...children));
 }
 
 export function saveFile(name, text, type) {

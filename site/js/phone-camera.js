@@ -7,6 +7,7 @@ export class PhoneCamera {
   constructor(link = null) {
     this.kind = "pose";                    // что ищем: тело или кисть
     this.link = link || new ScreenLink((packet) => this.receive(packet, performance.now()));
+    this.onpacket = () => {};              // вместе с кадром телефон присылает занятие и нажатия кнопок (big-screen.js)
     this.points = null; this.width = this.height = 0; this.time = 0; this.fresh = false;
     this.lastPacket = -Infinity; this.lastSent = Infinity; this.offset = 0; this.now = 0;
   }
@@ -16,6 +17,7 @@ export class PhoneCamera {
   receive(packet, now) {
     const frame = unpackFrame(packet);
     if (!frame) return;
+    this.onpacket(packet);
     const newPhone = frame.time < this.lastSent - 2000 || now - this.lastPacket > 2000;
     if (!newPhone && frame.time <= this.lastSent) return;                       // кадр опоздал, уже показали более новый
     this.offset = newPhone ? now - frame.time : Math.min(this.offset, now - frame.time);

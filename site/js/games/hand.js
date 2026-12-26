@@ -1,10 +1,6 @@
 import { shape, stroke } from "./world.js";
 import { handPose } from "../mannequin.js";
-import { EXERCISES } from "../exercises.js";
 import { FINGERS, HAND } from "../geometry.js";
-
-export const isHand = (exercise) => EXERCISES[exercise].body === "hand";
-export const handPlace = (x, floor, size) => ({ x, y: floor - 0.2 * size });
 
 const WIDTH = { thumb: 0.25, index: 0.225, middle: 0.235, ring: 0.225, pinky: 0.195 };
 

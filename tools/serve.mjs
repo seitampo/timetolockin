@@ -20,7 +20,7 @@ function addresses() {
 const phoneUrl = () => { const [address] = addresses(); return address && secure ? `https://${address}:${phonePort}/phone/` : null; };
 
 // ---------- связь телефона и экрана: что прислал телефон, сразу отдаём экрану с тем же кодом ----------
-const screens = new Map(), wants = new Map();                     // wants: что экран просит искать, тело или кисть
+const screens = new Map(), wants = new Map(), news = new Map();   // wants: что экран просит искать, тело или кисть. news: последние новости занятия, телефон забирает их вместе с ответом на кадр
 function link(request, response, url) {
   const code = url.searchParams.get("code"), json = (status, data) => response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(data));
   if (url.pathname === "/link/info") return phoneUrl() ? json(200, { url: phoneUrl() }) : json(404, {});
@@ -30,13 +30,18 @@ function link(request, response, url) {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }); response.write(":\n\n");
     if (!screens.has(code)) screens.set(code, new Set());
     screens.get(code).add(response);
-    request.on("close", () => { screens.get(code)?.delete(response); if (!screens.get(code)?.size) { screens.delete(code); wants.delete(code); } });
+    request.on("close", () => { screens.get(code)?.delete(response); if (!screens.get(code)?.size) { screens.delete(code); wants.delete(code); news.delete(code); } });
     return;
   }
-  if (url.pathname === "/link/send" && request.method === "POST") {
+  if (["/link/send", "/link/say"].includes(url.pathname) && request.method === "POST") {
     let body = "";
     request.on("data", (part) => { body += part; if (body.length > 10000) request.destroy(); });
-    request.on("end", () => { const list = screens.get(code) || []; for (const screen of list) screen.write(`data: ${body.replace(/[\r\n]/g, "")}\n\n`); json(200, { screens: list.size || 0, want: wants.get(code) }); });
+    request.on("end", () => {
+      const list = screens.get(code) || new Set();
+      if (url.pathname === "/link/say") { try { if (list.size) news.set(code, JSON.parse(body)); } catch { /* испорченное сообщение пропускаем */ } return json(200, {}); }
+      for (const screen of list) screen.write(`data: ${body.replace(/[\r\n]/g, "")}\n\n`);
+      json(200, { screens: list.size, want: wants.get(code), news: news.get(code) });
+    });
     return;
   }
   json(404, {});
