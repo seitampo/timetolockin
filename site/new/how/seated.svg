@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="752" height="852" viewBox="0 0 188 213" role="img">
+<title>Movemo — разгибание сидя</title>
+<defs>
+  <linearGradient id="mv1-denim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9095de"/><stop offset="1" stop-color="#8085cb"/></linearGradient>
+  <linearGradient id="mv1-shoe" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdf1"/><stop offset="1" stop-color="#f5f1e9"/></linearGradient>
+  <linearGradient id="mv1-skin" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#b0abd6"/><stop offset="1" stop-color="#d0c9ed"/></linearGradient>
+  <filter id="mv1-soft" x="-8%" y="-15%" width="116%" height="130%"><feGaussianBlur stdDeviation=".55"/></filter>
+</defs>
+<g id="mv1-chair" fill="#5e6287">
+<path d="M24.3 146h5L20 194a1.2 1.2 0 0 1-2.4-.4ZM64 146h5l5.5 48a1.2 1.2 0 0 1-2.4.4Z"/>
+<path fill="#43486e" d="M24 147h5l-.9 5.3h-5zm40 0h5.1l.6 5h-4.9Z"/>
+<path d="M10.2 94a3.4 3.4 0 0 1 6.7-1.1l10.4 47.3h43.5c6 0 6 10.2-.1 10.2h-45q-4 0-4.7-4.1Z"/>
+<path d="M21.3 140h48v3h-48Z" fill="#27284b"/></g><g id="mv1-far-leg">
+<path d="M85.7 174h11l-.2 12-9 2Z" fill="#aba7cb"/>
+<path fill="#dcd9d1" d="M86 184c1.8 4.6 8.2 3.5 11-1.1q8.4 5.3 13.8 6.4 7.7.7 8.3 4.3l-.3 1.8-34.5-1.2Z"/>
+<path d="M84.5 192.8q25 1.9 34.6.8.6 3.6-2.4 3.6H85.2q-1.7 0-.7-4.4" fill="#202134"/>
+<path d="M100 185l-1.7 1.6m4.4-.3-1.5 1.7m4.3-.6-1.4 1.6m4.1-.5-1.3 1.4" fill="none" stroke="#989591" stroke-width=".95"/>
+<path d="M83 166l2.6 11.1q4.1 3.1 11.9.2l2-11Z" fill="#676ba9"/>
+<path d="M56 121q13 0 35.6.6 9.8.6 9.3 12.4l-.6 33.4q-.6 3.8-7.8 4.1-8 1.2-9.1-4.2l-2.7-29.2-22.9-2z" fill="#7378b8"/>
+<path d="M81 138l19.8-3-.2 4.8q-8.3 3.8-19.2 3.9zm4 28.4q6.4-3.5 11.1-13.2-1.6 11.2-11.1 15zm6.6 4.7 5.4-5.2-1.7 4.8" fill="#565897"/>
+</g><g id="mv1-torso">
+<path fill="#c3bddf" d="M36.4 40l-5.7 15.2 12.8 4.4 3.4-14.2z"/>
+<path fill="#aaa3cd" d="m35 46 10 6.5L47 46Z"/>
+<path fill="#d0c9eb" d="M30 34Q30 20 46 21l7 5q2 2 .6 6.3-.7 2.1 3.5 6.3.7 1.2-2.2 1.7l-.3 1.7-.8 5q-.4 3.2-7.4.3l-7.4-3.1Z"/>
+<path fill="#1c2040" d="M36 47q-1-4.2-6.7-7.1-8.4-5.4-3.6-12l3.8-3.8q1.8-8.1 12-6.1l10.2 1.2q8.4 2.3 3 10.5-2.6-6-5-4.5l-3.8 5.7L42.5 38q-5.2-5.4-7.2-.6-1 3.5 3.8 5Z"/>
+<path fill="#faf7ee" d="M31.5 53.4 44 58q9 4.6 10 14.1l3.1 16.5-1.2 10.6.9 17.1-18 10-9.4 2.4 1-23.1-7.7-23.7q-3-19 8.8-28.5Z"/>
+<path fill="#cbc5c4" d="M42.6 109Q51 98 54 83q1.5 14.3-11.4 26Zm-4 8.4q11.2-3.7 15.6-10.5-1 6.6-15.6 10.5ZM40.3 66q6 7.4 6.1 16l-2.4 6Z"/>
+<path fill="#8389ce" d="M28 126.3 57 115.8l34 2.6 3.4 16.1-21 6.7q-16.2 4-39.8-1.5Z"/>
+<path fill="#555997" d="m34 125 22.9-9.7-4.7 4-12 5.2zm10 6 9.6-8-4.2 5-5.4 3.6m12-12.7 30 5.6-25-3.5z"/>
+</g><g id="mv1-arm">
+<path fill="url(#mv1-skin)" d="M25.4 91h14.7q-2.8 6.3-1.2 18.8l-.2 27.4q7 1.6 7.4 5l-.3 6.7q-3.2 4.4-9.8.4l-2.6-5.1q-1.5-2.6-1.4-7.3l-4.1-22.8Z"/>
+<path fill="#918ab6" d="m25 94 15 .6-1.8 5.7-.7-2.6-10 .6L26 110Z"/>
+<path stroke="#9a95bb" stroke-width=".85" stroke-linecap="round" d="m37 146 1.2 4.2m2-4.2.6 5m2.6-5.6.2 5" />
+<path fill="#f8f5ed" d="M30.3 55q-6.5 4-7.4 20l.9 20.1H44l-1.4-18.2q-.9-14-12.3-21.9"/>
+<path fill="#c7c0c4" d="M23.1 94q-2.4-10 .1-16.3L26.3 68Z"/>
+<path stroke="#deeb79" stroke-width="1.25" d="m30 85 2.3 4m0-4 2.3 4"/>
+</g>
+<g >
+<path fill="#858ad1" d="M64 116.6 90 118.5q9 .5 9 10 0 7-9.6 8.75l-9.5.6-15.9 4.2Z"/>
+<path fill="#6064a9" d="m55 119.1 27.2 4.2-22.4-2Z"/><g id="mv1-shin" transform="rotate(84.5 89.65 130.4)">
+<animateTransform attributeName="transform" type="rotate" values="84.5 89.65 130.4;0 89.65 130.4;0 89.65 130.4;84.5 89.65 130.4;84.5 89.65 130.4" keyTimes="0;0.21875;0.6875;0.921875;1" dur="6.4s" repeatCount="indefinite" calcMode="spline" keySplines="0.38 0 0.57 1;0 0 1 1;0.42 0 0.62 1;0 0 1 1"/>
+<path fill="#c1bcde" d="M133 123.5q7.1.5 12-1l1.3 7.3-13.1.8Z"/>
+<g id="mv1-foot" transform="rotate(1.2 143.3 126.5)">
+<animateTransform attributeName="transform" type="rotate" values="1.2 143.3 126.5;0 143.3 126.5;0 143.3 126.5;1.2 143.3 126.5;1.2 143.3 126.5" keyTimes="0;0.21875;0.6875;0.921875;1" dur="6.4s" repeatCount="indefinite" calcMode="spline" keySplines="0.38 0 0.57 1;0 0 1 1;0.42 0 0.62 1;0 0 1 1"/>
+<path fill="url(#mv1-shoe)" d="M142.2 122.7q5.9-7 8.5-15.9 1-5.3 4-3.2 3.3 4.4 2.6 12l-.7 17.3-13-.2-.3-2.5c4.8-.6 4.3-8.2-1.1-7.5Z"/>
+<path fill="#1a1a32" d="M152.7 103.3q2.6-.8 4.3 3.4 2.1 4.3 1.4 12.1l-.7 13.1q-.1 1.9-3.7 1.5l1.1-17.1q.6-9.1-2.4-13Z"/>
+<path stroke="#b3afad" stroke-width=".96" d="m145 119 2.3 1m-1.1-3.5 2.1.9m-.9-3.4 2 .8m-1.1-3 2 .7" fill="none" stroke-linecap="round"/>
+</g>
+<path fill="#7377ba" d="m127.5 121.5 9.4 1.4q2.1 3.5 0 8l-9.5.8Z"/>
+<path fill="#53599b" d="m131 129 4-1.4-1.2 1.6 3 .5-4.7.7z"/>
+<path fill="url(#mv1-denim)" d="M81.8 125Q82 118.5 93 118.8l17 1c7.1.2 15.3-.8 20.7 1.2 3.3 1.4 3.2 8 1.4 10.1-2.1 2.4-6.8 2.1-11 2.6l-20.9-.7-5.5 2.5Q82 140 81.8 125Z"/>
+<path fill="#6569b0" d="M97 130.5q14.1-1.2 30.3-8.8-9.2 7.2-23 9.7zm23.6 2.6 10.6-6.2-3.6 4.6z"/>
+</g>
+</g></svg>

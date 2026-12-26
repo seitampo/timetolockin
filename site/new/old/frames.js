@@ -37,14 +37,6 @@ export function reach(coach, time) {
 }
 export const preparing = (coach) => Boolean(coach) && ["setup", "still", "trial"].includes(coach.phase);
 
-// Человечек справа показывает, как встать и что сделать
-export function showHow(ctx, w, h, frames, coach, time) {
-  const size = Math.min(w, h) * 0.36, x = w - size - Math.max(14, w * 0.03), y = (h - size) * 0.3, wave = coach.phase === "trial" ? Math.max(0, Math.min(1, 1.4 * Math.sin(time * 1.7 - 1) + 0.5)) * 12 : 0;
-  ctx.save(); ctx.fillStyle = "#e6e9ff"; ctx.beginPath(); ctx.roundRect(x, y, size * 0.98, size * 1.04, size * 0.12); ctx.fill();
-  if (coach.side === "right") { ctx.translate(2 * x + size * 0.98, 0); ctx.scale(-1, 1); }      // картинка как в зеркале
-  frames.draw(ctx, "how", wave, [x + size * 0.05, y + size * 0.04, size * 0.88, size * 0.98], { blend: false }); ctx.restore();
-}
-
 export function loading(ctx, w, h) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(Math.min(w, h) * 0.06)}px "Golos Text", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("Загружаю картинки…", w / 2, h / 2); }
 export function dim(ctx, w, h, amount) { if (amount < 0.01) return; ctx.fillStyle = `rgba(16,10,44,${0.5 * amount})`; ctx.fillRect(0, 0, w, h); }
 

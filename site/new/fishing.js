@@ -1,10 +1,10 @@
 // «Что клюнуло?», разгибание ноги сидя. Герой мечтает о рыбе, а ловит хлам. Выпрямляешь ногу: удочка гнётся, тень поднимается.
 // Держишь: вода кипит. Опустил: улов вылетает на леске и падает в ящик. Последним он вытаскивает холодильник, а рыба в нём.
-import { Confetti, Frames, H, W, cover, dim, loading, near, preparing, reach, showHow } from "./frames.js";
+import { Confetti, Frames, H, W, cover, dim, loading, near, preparing, reach } from "./frames.js";
 import { BOX, TIPS } from "./tips.js";
 import { Dresser } from "./wear.js";
 
-const frames = new Frames({ bg: 1, sidle: 12, pull: 28, hold: 8, whip: 18, serr: 8, joy: 14, door: 20, foam: 8, burst: 12, item: 10, fr: 1, shade: 1, hook: 1, show: 13 }, new Dresser("fishing"), ["sidle", "pull", "hold", "whip", "serr", "joy"]);
+const frames = new Frames({ bg: 1, sidle: 12, pull: 28, hold: 8, whip: 18, serr: 8, joy: 14, door: 20, foam: 8, burst: 12, item: 10, fr: 1, shade: 1, hook: 1 }, new Dresser("fishing"), ["sidle", "pull", "hold", "whip", "serr", "joy"]);
 const { hero: HERO, joy: JOY, door: DOOR, foam: FOAM } = BOX;            // где на сцене лежат вырезанные куски
 // Точка мира Blender на картинке: x вправо, z вверх, y в глубину. Камера стоит в (-1.4, -20, 2.3)
 const unit = (y) => W * 1.2778 / (20 + y);                               // сколько точек картинки в одной единице мира
@@ -36,7 +36,6 @@ export class FishingGame {
 
   draw(ctx, w, h, dt, coach) {
     if (!frames.ready) { frames.load(); loading(ctx, w, h); return; }
-    frames.images.how = frames.images.show;
     this.time += dt;
     const working = coach && coach.phase === "work", tight = working && (coach.step === "hold" || (coach.step === "back" && coach.attempt?.hit));   // тянем, пока улов не вынырнул
     const fridge = this.fly?.fridge ? this.fly.t : 0, stands = fridge > FRIDGE.land, big = coach && coach.repsDone === coach.targetReps - 1 ? 1.3 : 1;
@@ -58,7 +57,6 @@ export class FishingGame {
     if (fridge > FRIDGE.open) this.confetti.draw(ctx, dt);
     ctx.restore();
     dim(ctx, w, h, this.sad);
-    if (preparing(coach)) showHow(ctx, w, h, frames, coach, this.time);
   }
 
   // Герой с удочкой. Возвращает, где сейчас кончик удочки

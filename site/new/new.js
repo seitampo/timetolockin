@@ -8,6 +8,7 @@ import { Store } from "../js/storage.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
 import { FishingGame, mirror } from "./fishing.js";
+import { preparing } from "./frames.js";
 import { Outfit, SLOTS } from "./wear.js";
 
 const LIST = [
@@ -20,7 +21,7 @@ Store.save = () => {};
 Store.addPlayer("Проба", "right");
 
 function start(game, practice) {
-  $("gameName").textContent = game.name;
+  $("gameName").textContent = game.name; $("how").src = `how/${game.id}.svg`;
   return startWorkout({ practice, view: "game", pain: null, only: game.id });
 }
 
@@ -41,6 +42,12 @@ function drawMirror(time) {
   mirror(canvas.getContext("2d"), w, h, time);
 }
 
+// Человек в углу показывает движение, пока игрок готовится. Рисунок смотрит вправо, для левой стороны переворачиваем
+function drawHow() {
+  const coach = Workout.active?.coach, how = $("how");
+  how.hidden = !preparing(coach); how.classList.toggle("left", coach?.side === "left");
+}
+
 function menu() {
   const card = (game) => el("li", {}, el("img", { src: game.cover, alt: "" }), el("div", {},
     el("h2", {}, game.name), el("p", {}, game.text),
@@ -56,7 +63,7 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  workoutFrame(dt, now); drawLive(dt, now / 1000); drawMirror(now / 1000);
+  workoutFrame(dt, now); drawLive(dt, now / 1000); drawMirror(now / 1000); drawHow();
 }
 
 $("mute").onclick = toggleMute;

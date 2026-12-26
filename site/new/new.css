@@ -14,6 +14,7 @@
 /* Игра на весь экран, надписи поверх картинки */
 #play { display: block; padding: 0; background: #1a1650; color: #fff; user-select: none; -webkit-user-select: none; }
 #stage { position: absolute; inset: 0; border-radius: 0; background: #1a1650; }
+#how { position: absolute; right: max(14px, 3%); top: 19%; height: 38%; padding: 1.2%; box-sizing: border-box; border-radius: 24px; background: #e6e9ff; pointer-events: none; } #how.left { scale: -1 1; }
 #side { display: contents; }
 #score { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); padding: 0; background: none; text-align: left; display: block; text-shadow: 0 2px 6px #120c3ccc, 0 0 3px #120c3c99; }
 #gameName { font: 800 clamp(20px, 3.4vw, 40px)/1.1 "Golos Text", system-ui, sans-serif; } #exName { font: 500 clamp(12px, 1.3vw, 17px)/1.3 "Golos Text", system-ui, sans-serif; }
