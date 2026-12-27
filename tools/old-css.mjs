@@ -44,6 +44,7 @@ export function oldCss(css) {
     const selector = head.trim();
     if (selector.startsWith("@") || /^(from|to|[\d.]+%)/.test(selector)) return `${selector} { ${split(body, ";").map((d) => declaration([d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]).map((p) => p.join(": ")).join("; ")).join("; ")} }`;
     const list = split(selector).flatMap(openIs), pairs = split(body, ";").map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]), own = Object.fromEntries(pairs);
+    if (own.display === "grid" && own["place-items"] === "center" && !own.gap) pairs.push(["display", "flex"], ["align-items", "center"], ["justify-content", "center"]);   // кнопку со значком старый браузер сеткой не раскладывает (до 83)
     let out = `${list.join(", ")} { ${pairs.flatMap(declaration).map((p) => p.join(": ")).join("; ")} }`;
     // Отступы между flex-элементами. .noGap ставит js/old.js, если браузер их не умеет. У кнопки после значка идёт просто текст, у него отступа не бывает, поэтому отступ у значка
     for (const s of list) {
