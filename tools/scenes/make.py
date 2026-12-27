@@ -48,6 +48,7 @@ def wear(n):
         if y+im.height>T:x=y=h=0;q+=1
         A.append((k,im,x,y,dx,dy,q));x+=im.width+4;h=max(h,im.height)
     for f in glob.glob(f'{IMG}wear/{GAME}-{n}-*.webp')+glob.glob(f'{IMG}s/wear/{GAME}-{n}-*.webp'):os.remove(f)
+    if not A:return n,dict(sheets=0)
     for t in range(q+1):
         B=[a for a in A if a[6]==t];I=Image.new('RGBA',(max(a[2]+a[1].width for a in B),max(a[3]+a[1].height for a in B)))
         for k,im,x,y,*_ in B:I.paste(im,(x,y))
