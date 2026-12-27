@@ -33,7 +33,7 @@ function wardrobe() {
     draw(); return el("div", {}, el("h3", {}, name), row);
   };
   return el("section", { class: "panel wardrobe" }, el("canvas", { id: "mirror", role: "img", "aria-label": "Герой в выбранной одежде" }),
-    el("div", {}, el("h2", {}, "Одень героя"), ...SLOTS.map(slot), el("p", { class: "small" }, "В рыбалке герой уже выходит в этом. Музей с новой одеждой снимается.")));
+    el("div", {}, el("h2", {}, "Одень героя"), ...SLOTS.map(slot), el("p", { class: "small" }, "В этом герой выйдет в обеих играх.")));
 }
 function drawMirror(time) {
   const canvas = $("mirror"); if (!canvas || $("page").hidden) return;

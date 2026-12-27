@@ -1,6 +1,6 @@
 # Герой слоями. Тело без сменных вещей и каждая вещь отдельной прозрачной картинкой.
 # Всё, что стоит перед вещью (рука, удочка, тумба), вырезает её само, поэтому любую вещь можно надеть без остальных.
-# WEAR=bomber,star какие вещи снимать (по умолчанию все), BASE=0 фон и тело не снимать.
+# WEAR=bomber,star какие вещи снимать (по умолчанию все), BASE=0 фон и тело не снимать, BG=0 не снимать только фон.
 # full=False: тело вместе с куском фона (box). full=True: фон целиком без героя (его тень остаётся), тело отдельным слоем body.
 import bpy,os,json
 from bpy_extras.object_utils import world_to_camera_view as w2c
@@ -40,13 +40,15 @@ class Layers:
         if x1-x0<4 or y1-y0<4:return
         s.border(((x0+.5)/s.W,(x1+.5)/s.W,1-(y1-.5)/s.H,1-(y0-.5)/s.H));s.shot(f'{name}-{n}');s.pos.setdefault(n,{})[name]=(x0,y0)
     def go(s,name,held=(),front=()):
-        """held: что герой держит (снимается вместе с телом). front: временные предметы сцены, пыль например"""
-        ex=[o for o in s.h.extra]+list(held);env=[bpy.context.scene.objects[n] for n in s.env0 if n in bpy.context.scene.objects]+list(front)
+        """held: что герой держит (снимается вместе с телом). front: временные предметы сцены, пыль например.
+        Лампу среди них камере не показываем, иначе поверх предмета ляжет светлый круг."""
+        ex=[o for o in list(s.h.extra)+list(held) if o.type!='LIGHT'];env=[bpy.context.scene.objects[n] for n in s.env0 if n in bpy.context.scene.objects]+list(front)
         for o in s.new:o.hide_render=True
         for o in s.stdall:o.hide_render=False;o.visible_camera=False
         if s.base:
             for o in (s.body+ex if s.full else []):o.visible_camera=False
-            s.border(None if s.full else s.box);s.shot(name)
+            s.border(None if s.full else s.box)
+            if os.environ.get('BG','1')=='1' or not s.full:s.shot(name)
             for o in s.body+ex:o.visible_camera=True
         s.r.film_transparent=True
         for o in env:o.is_holdout=True
