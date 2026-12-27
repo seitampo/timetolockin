@@ -26,3 +26,12 @@ add(CanvasRenderingContext2D.prototype, "roundRect", function roundRect(x, y, w,
 // Умеет ли браузер отступы между flex-элементами: спросить нельзя, поэтому меряем
 const probe = document.createElement("div"); probe.style.cssText = "display:flex;flex-direction:column;row-gap:1px;position:absolute"; probe.append(document.createElement("i"), document.createElement("i"));
 document.body.append(probe); if (probe.scrollHeight !== 1) document.documentElement.classList.add("noGap"); probe.remove();
+
+// Прямая связь с телефоном. Новый телефон описывает канал данных по-новому, а браузер старше Chrome 62 такую строку отвергает, и связи нет.
+// Прежнюю запись понимают все, кто сюда попал, поэтому переводим в неё
+export const oldChannel = (sdp) => sdp.replace(/^m=application (\d+) (?:UDP|TCP)\/DTLS\/SCTP webrtc-datachannel/gm, "m=application $1 DTLS/SCTP 5000").replace(/^a=sctp-port:(\d+)/gm, "a=sctpmap:$1 webrtc-datachannel 1024");
+const Direct = globalThis.RTCPeerConnection?.prototype;
+if (Direct && !Direct.addTransceiver) {
+  const accept = Direct.setRemoteDescription;
+  Direct.setRemoteDescription = function (about, ...rest) { return accept.call(this, about?.sdp ? new RTCSessionDescription({ type: about.type, sdp: oldChannel(about.sdp) }) : about, ...rest); };
+}

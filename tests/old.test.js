@@ -32,3 +32,13 @@ test("язык меняется на ходу и возвращается", () =
   speak("fr"); assert.equal(names.a, "Fist");
   speak(); assert.deepEqual(names, { a: "Кулак", more: ["Пауза", 5], side: "правая рука" }); assert.equal(document.title, "Р");
 });
+
+// Телевизор помнит файлы с прошлого раза: прежний start.js вызывает old/app.js как обычный скрипт, поэтому модулем он быть не может.
+// А «слишком старый браузер» говорим только тогда, когда это правда: иначе плашка скрывает настоящую ошибку
+test("Старые файлы из памяти браузера не мешают запуску", () => {
+  const start = read("start.js"), build = fs.readFileSync(new URL("../tools/build.mjs", import.meta.url), "utf8");
+  assert.match(start, /add\("script", \{ src: "old\/app\.js"/);
+  assert.match(build, /format: "iife".*target: "chrome57", outfile: path\.join\(folder, "app\.js"\)/);
+  assert.doesNotMatch(start.match(/var able = .*/)[0], /modules/, "модули знает не каждый телевизор");
+  assert.equal(start.match(/sorry\(\)/g).length, 2, "sorry() вызывается только для браузера, который не подходит");
+});
