@@ -158,7 +158,7 @@ export class FishingGame {
 // Герой в гардеробе: тот же спокойный кадр из игры, только крупно
 export function mirror(ctx, w, h, time) {
   if (!frames.ready) { frames.load(); return; }
-  const [x, y, bw, bh] = HERO, k = Math.min(w / 270, h / 400), tall = h / k;      // герой виден целиком: по ширине 270, по высоте 400
-  ctx.save(); ctx.scale(k, k); ctx.translate(w / k / 2 - 432, -Math.max(0, Math.min(H - tall, 235 - tall / 2)));
+  const [x, y, bw, bh] = HERO, k = Math.min(w / 285, h / 440), tall = h / k;      // герой виден целиком: по ширине 285, по высоте 440
+  ctx.save(); ctx.scale(k, k); ctx.translate(w / k / 2 - 432, -Math.max(0, Math.min(H - tall, 222 - tall / 2)));
   frames.draw(ctx, "bg", 0, [-SIDE, 0, W + 2 * SIDE, H]); frames.draw(ctx, "sidle", time * 7, [x, y, bw, bh], { loop: true, smooth: true }); ctx.restore();
 }
