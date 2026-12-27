@@ -4,7 +4,7 @@ import { AREAS, EXERCISES, ORDER, areaOf, errorName } from "./exercises.js";
 
 // Люди и их дневники. Всё хранится только в этом браузере, в localStorage.
 //
-// player  = { id, name, area: "knee" | "shoulder" | "hand", leg: "left" | "right" | "both", arm: то же для руки, plan, sessions: [], restDays: ["2026-12-24"] }
+// player  = { id, name, mode: "game" | "serious", area: "knee" | "shoulder" | "hand", leg: "left" | "right" | "both", arm: то же для руки, plan, sessions: [], restDays: ["2026-12-24"] }
 // session = { day, time, view: "game" | "show", painBefore, painAfter, stopped, points,
 //             items: [{ exercise, leg, target, reps, misses, best, errors: { ключ: сколько раз } }] }
 //             leg это рабочая сторона, для упражнений рукой тоже: так устроены первые дневники
@@ -29,8 +29,8 @@ export const Store = {
   },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch { this.broken = true; } },
   get player() { return this.data.players.find((p) => p.id === this.data.current) || null; },
-  addPlayer(name, side, area = "knee") {
-    const player = { id: `p${Date.now()}${Math.floor(Math.random() * 1000)}`, name, area, leg: side, arm: side, plan: structuredClone(CONFIG.plan), sessions: [], restDays: [] };
+  addPlayer(name, side, area = "knee", mode = "game") {
+    const player = { id: `p${Date.now()}${Math.floor(Math.random() * 1000)}`, name, mode, area, leg: side, arm: side, plan: structuredClone(CONFIG.plan), sessions: [], restDays: [] };
     this.data.players.push(player); this.data.current = player.id; this.save();
     return player;
   },
@@ -45,11 +45,12 @@ export const Store = {
 };
 
 // Старые дневники. В первой версии повторы с ошибкой тоже засчитывались, а чистые хранились отдельно в clean.
-// Потом появились плечо и пальцы: добавляем их упражнения в план
+// Потом появились плечо и пальцы: добавляем их упражнения в план. До двух режимов был один, игровой
 export function upgrade(data) {
   for (const player of data.players) {
     if (!AREAS[player.area]) player.area = "knee";
     if (!player.arm) player.arm = "right";
+    if (player.mode !== "serious") player.mode = "game";
     player.plan = { ...structuredClone(CONFIG.plan), ...player.plan };
   }
   for (const player of data.players) for (const session of player.sessions) for (const item of session.items) if ("clean" in item) { item.reps = item.clean; delete item.clean; }

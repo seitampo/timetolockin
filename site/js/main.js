@@ -1,9 +1,9 @@
 // Запуск: какие есть экраны, кнопки, клавиши и главный цикл, который рисует каждый кадр.
 import { Store } from "./storage.js";
-import { $, HANDHELD, TV, go } from "./dom.js";
+import { $, HANDHELD, TV, go, view } from "./dom.js";
 import { translatePage } from "./i18n.js";
 import { jobDone, openScreen, tellPhone } from "./big-screen.js";
-import { mode, openHome } from "./screens/home.js";
+import { openHome } from "./screens/home.js";
 import { openSettings, openWelcome } from "./screens/people.js";
 import { openWardrobe, wardrobeFrame } from "./screens/wardrobe.js";
 import { openPain } from "./screens/session.js";
@@ -53,8 +53,8 @@ function start() {
   const code = HANDHELD && location.hash.match(/^#(\d{6})$/)?.[1];
   if (code) history.replaceState(null, "", location.pathname + location.search);
   if (!code) return TV && !Store.player ? openScreen() : openHome();
-  if (Store.player) return openPain({ view: mode.view, code });
-  go.home = () => { go.home = openHome; openPain({ view: mode.view, code }); };       // сначала знакомство, потом занятие
+  if (Store.player) return openPain({ view: view(), code });
+  go.home = () => { go.home = openHome; openPain({ view: view(), code }); };       // сначала знакомство, потом занятие
   openWelcome();
 }
 addEventListener("hashchange", () => { if (/^#\d{6}$/.test(location.hash) && !Workout.active && !Remote.active) start(); });

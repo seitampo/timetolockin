@@ -2,8 +2,7 @@
 import { t } from "../i18n.js";
 import { AREAS, EXERCISES } from "../exercises.js";
 import { Store, planMinutes, todayPlan } from "../storage.js";
-import { button, choice, el, go, heading, icon, picture, plural, show } from "../dom.js";
-import { mode } from "./home.js";
+import { button, choice, el, go, heading, icon, picture, plural, show, view } from "../dom.js";
 
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 export const areaTabs = (now, onpick) => { const tabs = choice(t`Раздел`, Object.entries(AREAS).map(([key, { name }]) => [key, name]), now, onpick); tabs.classList.add("tabs"); return tabs; };
@@ -23,7 +22,7 @@ export function openProgram() {
     // На телефоне подробности спрятаны, их открывает вся строка. На большом экране они видны сразу
     const open = button([picture(id), el("span", {}, el("b", {}, ex.name), short), icon("right")], () => open.setAttribute("aria-expanded", String(box.classList.toggle("open"))), "head", { "aria-expanded": "false" });
     const box = el("li", {}, open, el("div", { class: "more" }, el("p", { class: "how" }, `${ex.place}. ${ex.placeMore}`), stepper(t`Раз`, "reps", 3, 20), stepper(t`Держать, секунд`, "hold", 1, 10),
-      el("label", { class: "switch", for: `on-${id}` }, t`Делаю это упражнение`, on), button(t`Сделать только это`, () => go.pain({ view: mode.view, only: id }), "line only")));
+      el("label", { class: "switch", for: `on-${id}` }, t`Делаю это упражнение`, on), button(t`Сделать только это`, () => go.pain({ view: view(), only: id }), "line only")));
     write(); return box;
   };
   show("program", "program", el("div", { class: "title" }, heading(t`Программа`), areaTabs(player.area, (key) => { player.area = key; openProgram(); })),

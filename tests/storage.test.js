@@ -52,3 +52,7 @@ test("старый дневник: повторы с ошибкой перест
   const old = { players: [person(["2026-12-20"])] }; Object.assign(old.players[0].sessions[0].items[0], { reps: 8, clean: 5, errors: { lean_back: 3 } });
   const [fixed] = upgrade(old).players[0].sessions[0].items; assert.equal(fixed.reps, 5); assert.equal("clean" in fixed, false);
 });
+test("режим у каждого человека свой, старые дневники остаются в игровом", () => {
+  const plan = structuredClone(CONFIG.plan), person = (extra) => ({ id: "a", name: "Аня", area: "knee", leg: "right", arm: "right", plan, sessions: [], restDays: [], ...extra });
+  assert.equal(upgrade({ players: [person({})] }).players[0].mode, "game"); assert.equal(upgrade({ players: [person({ mode: "serious" })] }).players[0].mode, "serious"); assert.equal(upgrade({ players: [person({ mode: "?" })] }).players[0].mode, "game");
+});

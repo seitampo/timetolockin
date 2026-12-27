@@ -2,7 +2,7 @@
 import { t, translate } from "../i18n.js";
 import { Store } from "../storage.js";
 import { daysUntil, nextPrize } from "../wardrobe.js";
-import { WARDROBE, button, choice, el, heading, icon, plural, show } from "../dom.js";
+import { wardrobe, button, choice, el, heading, icon, plural, show } from "../dom.js";
 
 const STEPS = 6, STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let parts = null, mirror = null;                          // parts: вещи и картинки, качаем при первом открытии. mirror: { canvas, frames, dresser }
@@ -51,7 +51,7 @@ export function wardrobeFrame(now) {
 // Карточка с вещью: новая после занятия или следующая в прогрессе. Появляется, когда вещи загрузились
 export function prizeCard(item, fresh) {
   const card = el("div", { class: "prize", hidden: true });
-  if (WARDROBE && item) load().then(({ SLOTS, Outfit }) => {
+  if (wardrobe() && item) load().then(({ SLOTS, Outfit }) => {
     const slot = SLOTS.find(({ items }) => items.some(([id]) => id === item)), title = translate(slot.items.find(([id]) => id === item)[1]);
     const name = ["top", "shoes"].includes(slot.id) ? title : `${translate(slot.name)}: ${title.toLowerCase()}`;   // «Чёрные» без слова «Наушники» непонятно
     card.append(el("div", {}, el("p", {}, fresh ? t`Новая вещь` : t`За следующий день с занятием`), el("b", {}, name), fresh ? button(t`Надеть`, (e) => { const { player } = Store; Outfit.open = (one) => !daysUntil(player, one); Outfit.wear(slot.id, item); e.currentTarget.replaceWith(el("p", { role: "status" }, t`Уже на герое`)); }, "link") : null), image(item)); card.hidden = false;

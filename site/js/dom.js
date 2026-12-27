@@ -1,6 +1,6 @@
 // Помощники для экранов: создать элемент, кнопку, переключатель, открыть страницу.
 // Имена людей вставляем только как текст (el делает это сам), поэтому имя не может сломать страницу.
-import { LANG, OTHER, switchLanguage, t } from "./i18n.js";
+import { LANG, LANGUAGES, switchLanguage, t } from "./i18n.js";
 import { Store } from "./storage.js";
 import { EXERCISES } from "./exercises.js";
 import { movePicture } from "./moves.js";
@@ -37,9 +37,14 @@ export function icon(name, label = null) {
   const picture = make("svg", { viewBox: "0 0 24 24", class: `icon ${name}`, ...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" }) });
   picture.append(...ICONS[name].map((d) => make("path", d[0] === "+" ? { d: d.slice(1), class: "solid" } : { d }))); return picture;
 }
-// Герой показывает упражнение. Для кисти его варежки не подходят, там рисунок руки
+// Режим выбирает человек. Игровой: герой, мини-игры, гардероб. Серьёзный: те же упражнения и тот же тренер, но спокойный вид и без игр.
+// Look.now ставят, когда вид зависит не от этого человека: режим ещё выбирают или занятие пришло с телефона
+export const Look = { now: null };
+export const serious = () => (Look.now ?? Store.player?.mode) === "serious";
+export const view = () => (serious() ? "show" : "game");
+// Упражнение на картинке: в игровом режиме его показывает герой, в серьёзном человек
 export function picture(exercise) {
-  return el("div", { class: `pic ${exercise}`, "aria-hidden": "true" }, EXERCISES[exercise].body === "hand" ? movePicture(exercise) : null);
+  return el("div", { class: `pic ${exercise}`, "aria-hidden": "true" }, serious() ? movePicture(exercise) : null);
 }
 export const button = (text, onclick, kind = "", props = {}) => el("button", { type: "button", class: kind, onclick, ...props }, text);
 
@@ -61,20 +66,20 @@ export function choice(label, options, value, onpick) {
 // Куда можно перейти. Сами экраны записывает сюда main.js, поэтому файлы экранов не зависят друг от друга
 export const go = {};
 
-// Вещи героя лежат отдельными картинками, поэтому в версии одним файлом гардероба нет
-export const WARDROBE = !window.PoseAssets;
+// Гардероб нужен там, где есть герой. Вещи лежат отдельными картинками, поэтому в версии одним файлом его нет
+export const wardrobe = () => !window.PoseAssets && !serious();
 
 // Показывает экран. screen: имя, от которого зависит расположение. nav: какой пункт меню подчеркнуть, или null, если меню мешает (например, во время занятия)
 export function show(screen, nav, ...children) {
-  document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
+  document.body.dataset.screen = screen; document.body.dataset.mode = serious() ? "serious" : "game"; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
   const item = (key, text, look = key) => button([icon(look), el("span", {}, text)], () => go[key](), "", nav === key ? { "aria-current": "page" } : {});
   $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button(["Movemo", el("i")], go.home, "brand"), button(icon("settings"), go.settings, "gear", { "aria-label": t`Настройки` }),
-    el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("program", t`Программа`), WARDROBE ? item("wardrobe", t`Гардероб`, "hanger") : null, item("progress", t`Прогресс`))]));
+    el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("program", t`Программа`), wardrobe() ? item("wardrobe", t`Гардероб`, "hanger") : null, item("progress", t`Прогресс`))]));
   $("page").replaceChildren(...children.filter(Boolean));
   if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
 }
-// Страница, открытая как blob (так делают некоторые окна просмотра), не может открыться заново с другим адресом: там кнопки нет
-export const languageButton = () => location.protocol === "blob:" ? null : button(OTHER.name, switchLanguage, "link language", { lang: OTHER.lang });
+// Страница, открытая как blob (так делают некоторые окна просмотра), не может открыться заново с другим адресом: там выбора нет
+export const languageChoice = () => location.protocol === "blob:" ? null : choice(t`Язык`, LANGUAGES, LANG, switchLanguage);
 export const panel = (...children) => el("section", { class: "panel" }, ...children);
 // Знак Movemo на экранах без меню
 export const logo = () => el("p", { class: "brand" }, "Movemo", el("i"));
