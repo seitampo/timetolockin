@@ -1,4 +1,4 @@
-// Проба двух новых игр отдельной страницей. Занятие ведёт тот же код, что и в приложении (workout.js),
+// Проба новых игр отдельной страницей. Занятие ведёт тот же код, что и в приложении (workout.js),
 // здесь меняются только картинки игр и меню. Дневник не трогаем: играет временный человек, и ничего не сохраняется.
 import { $, button, choice, el, go, heading, show } from "../js/dom.js";
 import { EXERCISES } from "../js/exercises.js";
@@ -7,11 +7,13 @@ import { Store } from "../js/storage.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
 import { FishingGame } from "./fishing.js";
+import { CraneGame } from "./crane.js";
 import { preparing } from "./frames.js";
 
 const LIST = [
   { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше." },
   { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды." },
+  { id: "raise", name: "Переезд на кране", Game: CraneGame, cover: "img/cover-crane.webp", text: "Подъём прямой ноги лёжа. Поднимаешь ногу, и кран поднимает вещь к окну. Держишь, и герой затаскивает её в комнату." },
 ];
 
 // Наряд герой берёт из гардероба приложения, и только те вещи, что открыты по дневнику

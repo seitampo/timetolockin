@@ -64,7 +64,9 @@ class Layers:
         for o in env+s.body+ex:o.is_holdout=False
         for o in s.stdall:o.visible_camera=True
         s.r.film_transparent=False
-        for n,d in s.pos.items():json.dump(d,open(f'{s.out}pos-{n}@{s.tag}.json','w'))
+        for n,d in s.pos.items():               # съёмку могли прервать и продолжить: места уже снятых кадров не теряем
+            f=f'{s.out}pos-{n}@{s.tag}.json';old=json.load(open(f)) if os.path.exists(f) else {}
+            json.dump({**old,**d},open(f,'w'))
         open(f'{s.out}{name}.ok','w').close()
     def truth(s,name,outfit):
         """тот же кадр в этом наряде целиком: с ним сверяем кадр, собранный из слоёв"""
