@@ -6,6 +6,7 @@ const { Reel } = await import("../site/new/frames.js");
 
 const COUNT = 30, ctx = { drawImage() {} }, turn = () => new Promise((done) => setImmediate(done));
 const file = () => { const head = new Uint32Array([COUNT, ...Array(COUNT).fill(1)]), body = Uint8Array.from({ length: COUNT }, (_, i) => i); return new Blob([head, body]); };
+const cast = { stale: false, async load() {}, fetch() {}, free() {}, need() {}, has: () => true, draw() {} };                    // герой всегда готов, проверяем только зал
 // decode(кадр): сколько кадров экрана ждать распаковки, null: не распакуется
 async function play(decode, { speed = 1, limit = 600 } = {}) {
   let frame = 0, open = 0, most = 0; const wait = [], shown = [];
@@ -15,7 +16,7 @@ async function play(decode, { speed = 1, limit = 600 } = {}) {
     if (delay) await new Promise((done) => wait.push([frame + delay, done]));
     open += 1; most = Math.max(most, open); return { id, close() { open -= 1; } };
   };
-  const reel = new Reel(`run${Math.random()}`); await reel.load(); for (let i = 0; i < 5; i += 1) await turn();
+  const reel = new Reel(`run${Math.random()}`, cast, Array.from({ length: 2 * COUNT }, (_, i) => [i >> 1, 0, 0])); await reel.load(); for (let i = 0; i < 5; i += 1) await turn();
   assert.ok(reel.play());
   while (!reel.over && frame < limit) { frame += 1; for (const [at, done] of wait) if (at <= frame) done(); reel.speed = speed; reel.draw(ctx, 1 / 60); shown.push(reel.now); await turn(); await turn(); }
   const seconds = frame / 60; reel.free(); for (const [, done] of wait) done(); for (let i = 0; i < 5; i += 1) await turn();

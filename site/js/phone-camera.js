@@ -14,7 +14,7 @@ export class PhoneCamera {
   constructor(link = null) {
     this.kind = "pose";                    // что ищем: тело или кисть
     this.link = link || new ScreenLink((packet) => this.receive(packet, performance.now()));
-    this.onhi = () => {};                  // телефон в меню (who.js)
+    this.onhi = () => {};                  // телефон в меню (remote.js)
     this.lastHeard = -Infinity;            // когда телефон сказал хоть что-нибудь: в меню кадров нет
     this.onpacket = () => {};              // вместе с кадром телефон присылает занятие и нажатия кнопок (big-screen.js)
     this.points = null; this.width = this.height = 0; this.time = 0; this.fresh = false;
@@ -85,5 +85,5 @@ export class PhoneCamera {
   }
   _tick(time) { this.time = this.now = Math.max(this.now + 1, time); }          // время идёт только вперёд
 
-  stop() { if (this.cancel) this.cancel(); this.cancel = null; this.active = false; this.points = null; }   // связь с телефоном остаётся до следующего занятия
+  stop() { if (this.cancel) this.cancel(); this.cancel = null; this.active = false; this.points = null; this.picture?.close(); this.picture = null; }   // связь с телефоном остаётся до следующего занятия
 }

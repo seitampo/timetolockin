@@ -52,7 +52,7 @@ button:hover { filter: brightness(.95); } .primary:active, .line:active { filter
 .side { position: relative; width: 37.5rem; min-height: 100vh; padding: 2.1rem 6rem 2.1rem var(--page); background: var(--cream); clip-path: polygon(0 0, 100% 0, calc(100% - 4.4rem) 100%, 0 100%); display: flex; flex-direction: column; gap: .55rem; }
 [data-screen="home"] .side { justify-content: center; padding-top: 6rem; } [data-screen="home"] .side > .label:not(:first-of-type) { margin-top: .7rem; } [data-screen="home"] .side .primary { margin-top: 1.8rem; } [data-screen="home"] .side .line { margin-top: .3rem; }
 .area { display: grid; grid-template-columns: 3.4rem 1fr 3.4rem; align-items: center; text-align: center; margin: 0 -.6rem 1.4rem; } .area h1 { font-size: 5rem; } .area p { font-size: 1.35rem; margin-top: .7rem; } .area button { height: 4.5rem; padding: 0; display: grid; place-items: center; } .area .icon { width: 2.5rem; height: 2.5rem; } .note { margin-bottom: .8rem; }
-[data-screen="connect"] .side { gap: .9rem; } [data-screen="connect"] h1 { font-size: 3.5rem; margin-top: .6rem; } .code { display: grid; gap: .8rem; justify-items: start; } .code .qr { width: min(20.5rem, 40vh); height: auto; image-rendering: pixelated; } .digits { font: var(--face) 3.5rem/1 var(--head); letter-spacing: .05em; }
+[data-screen="connect"] .side { gap: .9rem; } [data-screen="connect"] h1 { font-size: 3.5rem; margin-top: .6rem; } .code { display: grid; gap: .8rem; justify-items: start; } .code .qr { width: min(21.5rem, 41vh); height: auto; image-rendering: pixelated; } .digits { font: var(--face) 3.5rem/1 var(--head); letter-spacing: .05em; }
 [data-screen="welcome"] .side { gap: .7rem; } [data-screen="welcome"] h1 { font-size: 3.1rem; margin-top: 1rem; }
 .form { display: grid; gap: .5rem; width: 100%; max-width: 30rem; } .form label, .legend0 { font-weight: 600; } .form input, .typing input { width: 100%; min-height: 3.5rem; padding: .4rem 1rem; border: .16rem solid var(--ink); border-radius: 0; background: #fff; font-size: max(16px, 1.25rem); } .form .primary { margin-top: .6rem; } .error { color: var(--red); font-weight: 600; } .error:empty { display: none; }
 
@@ -232,7 +232,13 @@ table { border-collapse: collapse; width: 100%; font-size: 1rem; } th, td { text
 
 /* ---------- Телефон и большой экран вместе ---------- */
 .linked { font-weight: 700 !important; } .linked .icon { width: 1.7rem; height: 1.7rem; padding: .3rem; background: var(--lime); }
-.side.tell h1 { margin-top: auto; } .side.tell .lead { margin-bottom: auto; } .side.meet .extra { display: flex; justify-content: center; }
-.whose .icon, .sleepy .icon { margin-right: .7rem; } .whose { display: flex; align-items: center; margin: .9rem 0 0; color: var(--mute); }
-.sleepy { position: fixed; z-index: 20; left: 50%; bottom: 1.6rem; transform: translateX(-50%); display: flex; align-items: center; padding: .9rem 1.6rem; background: var(--ink); color: #fff; font-size: 1.2rem; font-weight: 600; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-@media (max-width: 700px) { [data-screen="connect"] .side.meet { margin-top: .6rem; } [data-screen="connect"] .meet h1 { font-size: 2.5rem; margin: 0; } }
+.side.tell h1 { margin-top: auto; } .side.tell .lead { margin-bottom: auto; }
+/* Экран ждёт телефон. Код крупный: его читают с дивана */
+.side.wait { justify-content: center; padding-top: 1.2rem; padding-bottom: 1.2rem; } .wait h1 { margin-top: .2rem !important; } .wait .code { gap: .6rem; } .wait .qr { width: min(21rem, 37vh) !important; } .aimed { position: relative; margin: .9rem; } .aimed .qr { display: block; }
+.aimed::before { content: ""; position: absolute; inset: -.9rem; background: linear-gradient(var(--ink), var(--ink)) 0 0, linear-gradient(var(--ink), var(--ink)) 0 0, linear-gradient(var(--ink), var(--ink)) 100% 0, linear-gradient(var(--ink), var(--ink)) 100% 0, linear-gradient(var(--ink), var(--ink)) 0 100%, linear-gradient(var(--ink), var(--ink)) 0 100%, linear-gradient(var(--ink), var(--ink)) 100% 100%, linear-gradient(var(--ink), var(--ink)) 100% 100%; background-size: 3.4rem .45rem, .45rem 3.4rem; background-repeat: no-repeat; animation: aim 2.4s ease-in-out infinite; }
+@keyframes aim { 50% { transform: scale(1.03); } }
+/* Герой говорит, что делать дальше */
+#near { position: absolute; left: 42rem; top: 1.8rem; max-width: 31rem; display: flex; align-items: center; gap: 1rem; padding: 1rem 1.6rem; background: #fff; font-size: 1.35rem; line-height: 1.3; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+#near p { margin: 0; } #near .icon { flex: none; width: 2.4rem; height: 2.4rem; } #near.on { background: var(--lime); } #near b { display: block; font: var(--face) 1.7rem/1.1 var(--head); margin-bottom: .3rem; } #near .link { min-height: 0; padding: .2rem 0; color: var(--ink); }
+@media (max-width: 1000px) { #near { left: auto; right: 1.2rem; top: 1.2rem; max-width: 19rem; } }
+@media (max-width: 700px) { #near { position: static; max-width: none; margin: 0 var(--page) 1.5rem; } }

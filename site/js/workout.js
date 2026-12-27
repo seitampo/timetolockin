@@ -6,26 +6,23 @@ import { BODIES } from "./bodies.js";
 import { Coach } from "./coach.js";
 import { BodyCamera } from "./camera.js";
 import { CAMERA_ERRORS, HAND_PROBLEMS, PROBLEMS } from "./problems.js";
-import { PhoneCamera } from "./phone-camera.js";
+import { Oops, Phone, Workout } from "./stage.js";
 import { PracticeBody } from "./practice.js";
 import { GAMES, keepOnly } from "./games/index.js";
 import { Outfit } from "../new/wear.js";
 import { KneeModel } from "./knee-model.js";
 import { Sound } from "./voice.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedArea } from "./storage.js";
-import { $, EMBEDDED, HANDHELD, button, el, go, heading, icon, page, panel, picture, show } from "./dom.js";
+import { $, EMBEDDED, HANDHELD, TV, button, el, go, heading, icon, page, panel, picture, show } from "./dom.js";
 import { fit } from "./live.js";
 import { MoveFigure } from "./moves.js";
 import { Awake } from "./awake.js";
 import { openConnect } from "./screens/connect.js";
 import { openResult } from "./screens/session.js";
 
-export const Workout = { active: null };
+export { Phone, Workout };
 export const Practice = new PracticeBody();
-export const Camera = new BodyCamera($("video")), Phone = new PhoneCamera();
-
-// Почему игра сломалась в этом браузере. На телевизоре консоли нет, поэтому последнюю причину показываем в настройках
-export const Oops = { get last() { try { return localStorage.getItem("movemo-oops"); } catch { return null; } }, save(error) { try { localStorage.setItem("movemo-oops", String(error).slice(0, 200)); } catch { /* память браузера закрыта */ } } };
+export const Camera = new BodyCamera($("video"));
 
 const NO_GAME = { ready: false, onEvent() {}, draw() {} };
 const TOUCH = matchMedia("(pointer: coarse)").matches;                        // нет клавиатуры: пробу без камеры ведут пальцем
@@ -40,8 +37,8 @@ export async function startWorkout({ practice, view, pain, only = null, job = nu
     session: { day: Dates.key(now), time: now.toTimeString().slice(0, 5), view, painBefore: pain, painAfter: null, stopped: false, points: 0, items: [] },
   };
   Sound.muted = Store.data.muted; Sound.unlock(); Awake.on();
-  Outfit.player = player; Outfit.guest = job?.look ?? Store.guest?.look ?? null;                              // занятие с телефона: герой в наряде хозяина телефона
-  if (view === "game") work.plan.reduce((before, { exercise }) => before.then(() => GAMES[exercise].fetch?.()), Promise.resolve());   // картинки игр качаем по порядку, пока включается камера
+  Outfit.player = player; Outfit.guest = job?.look ?? null;                              // занятие с телефона: герой в наряде хозяина телефона
+  if (view === "game") (TV ? work.plan.slice(0, 1) : work.plan).reduce((before, { exercise }) => before.then(() => GAMES[exercise].fetch?.()), Promise.resolve());   // картинки игр качаем по порядку, пока включается камера. Телевизору мало памяти: он берёт только первую игру, следующую на отдыхе
   const bar = el("i");
   const linked = phone && !Phone.silent();                                              // телефон уже на связи с прошлого раза
   if (linked && !(Phone.lastKind === kind)) page(t`Телефон переключается`, { back: stopQuietly }, panel(el("p", { class: "lead" }, kind === "hand" ? t`Он загружает модель, которая видит пальцы, около 8 МБ.` : t`Он загружает модель, которая видит всё тело, около 9 МБ.`), el("p", { class: "small" }, t`Если долго ничего не происходит, посмотри на экран телефона.`)));
@@ -272,7 +269,8 @@ export function finishWorkout(stoppedByPain, notice = null) {
   openResult(session, { practice, finished, notice });
 }
 
-function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Outfit.guest = Store.guest?.look ?? null; keepOnly(null); Sound.hush(); Awake.off(); showPause(false); }
+// Память после занятия отдаём сразу: и картинки игры, и холсты
+function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Outfit.guest = null; keepOnly(null); for (const id of ["scene", "preview"]) if ($(id)) $(id).width = 0; Sound.hush(); Awake.off(); showPause(false); }
 export function stopQuietly() { closeWorkout(); go.home(); }
 
 export function showMute() {
