@@ -24,7 +24,10 @@ export const Workout = { active: null };
 export const Practice = new PracticeBody();
 export const Camera = new BodyCamera($("video")), Phone = new PhoneCamera();
 
-const NO_GAME = { onEvent() {}, draw() {} };
+// Почему игра сломалась в этом браузере. На телевизоре консоли нет, поэтому последнюю причину показываем в настройках
+export const Oops = { get last() { try { return localStorage.getItem("movemo-oops"); } catch { return null; } }, save(error) { try { localStorage.setItem("movemo-oops", String(error).slice(0, 200)); } catch { /* память браузера закрыта */ } } };
+
+const NO_GAME = { ready: false, onEvent() {}, draw() {} };
 const TOUCH = matchMedia("(pointer: coarse)").matches;                        // нет клавиатуры: пробу без камеры ведут пальцем
 
 const problemText = (coach, key) => (coach.body.kind === "hand" && HAND_PROBLEMS[key]) || PROBLEMS[key];
@@ -65,7 +68,7 @@ export function beginItem() {
   work.scene = work.view === "game" ? new GAMES[item.exercise](work.level) : NO_GAME;
   work.figure = $("move") ? new MoveFigure($("move"), item.exercise) : null;
   if ($("bars")) $("bars").replaceChildren(...Array.from({ length: item.reps }, () => el("i")));
-  Object.assign(work, { stage: "play", paused: false, cue: null, endAt: null, problemSaid: 0, advised: {} });
+  Object.assign(work, { broken: 0, stage: "play", paused: false, cue: null, endAt: null, problemSaid: 0, advised: {} });
   $("exName").textContent = `${ex.name}${ex.oneSide ? `, ${sideName(ex.id, item.leg)}` : ""}`;
   $("play").className = item.exercise; showMute();
   show("play", null);
@@ -91,7 +94,7 @@ export function workoutFrame(dt, now) {
   $("play").dataset.part = ["setup", "still"].includes(coach.phase) ? "prep" : "work"; $("play").dataset.look = work.view === "game" && work.scene.ready !== false && coach.phase !== "trial" ? "game" : "show";
   if (work.figure) work.figure.follow(work.paused ? 0 : dt, coach);
   const area = fit($("scene"), work.scene.ratio);
-  if (area) try { work.scene.draw(area.ctx, area.w, area.h, work.paused ? 0 : dt, coach); } catch (error) { console.error(error); work.scene = NO_GAME; work.view = "show"; }   // игра сломалась в этом браузере: занятие продолжает нарисованный человек
+  if (area) try { work.scene.draw(area.ctx, area.w, area.h, work.paused ? 0 : dt, coach); work.broken = 0; } catch (error) { console.error(error); $("scene").width = 0; work.scene.mend?.(++work.broken); if (work.broken > 5) { work.scene = NO_GAME; Oops.save(error); } }   // один кадр не нарисовался: чистим холст, и игра идёт дальше. Не рисуется совсем: это упражнение доведёт нарисованный человек, а в следующем игра снова будет
   updateHud(now);
   if (work.endAt !== null && now > work.endAt) nextItem(false);
 }

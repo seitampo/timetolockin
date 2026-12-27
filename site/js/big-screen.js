@@ -8,7 +8,7 @@ import { Outfit } from "../new/wear.js";
 import { isSecret, newSecret } from "./link.js";
 import { readCommand, readJob } from "./remote.js";
 import { packWish, readHi } from "./who.js";
-import { Phone, Workout, beginItem, finishWorkout, nextItem, pauseWorkout, startWorkout } from "./workout.js";
+import { Oops, Phone, Workout, beginItem, finishWorkout, nextItem, pauseWorkout, startWorkout } from "./workout.js";
 import { openConnect } from "./screens/connect.js";
 import { heroScene } from "./screens/hero.js";
 
@@ -98,7 +98,8 @@ export function openGuest() {
     panel(el("h2", {}, t`Телефон: ${Store.guest.name}`), el("p", {}, t`Дневник и программа лежат на телефоне. Режим и язык меняют там же.`), button(t`Отключить телефон`, () => {
       Phone.link.dismiss(); Object.assign(door, { secret: newSecret(), paired: false }); keep(); Store.guest = null; look(t`Отключаю телефон`, t`Подожди несколько секунд`); setTimeout(() => location.reload(), 1500);     // с новой тайной старый телефон сам больше не подключится
     })),
-    panel(el("h2", {}, t`Звук`), el("div", { class: "row" }, choice(t`Звук и голос`, [["on", t`Со звуком`], ["off", t`Без звука`]], Store.data.muted ? "off" : "on", (key) => { Store.data.muted = key === "off"; Store.save(); }))));
+    panel(el("h2", {}, t`Звук`), el("div", { class: "row" }, choice(t`Звук и голос`, [["on", t`Со звуком`], ["off", t`Без звука`]], Store.data.muted ? "off" : "on", (key) => { Store.data.muted = key === "off"; Store.save(); }))),
+    Oops.last ? panel(el("p", { class: "small" }, t`Последняя ошибка игры: ${Oops.last}`)) : null);
 }
 
 Phone.onpacket = (packet) => {

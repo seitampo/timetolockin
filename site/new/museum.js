@@ -1,12 +1,12 @@
 // «Ночь в музее», приседание. Присел: герой прячется за тумбой. Держишь: луч камеры проходит мимо. Встал: перебегает дальше.
 // Перебежка заканчивается ровно той же картинкой, с которой началась, поэтому залы идут один за другим. После последнего повтора герой добегает до алмаза и выхода.
 import { t } from "../js/i18n.js";
-import { Clip, Confetti, Frames, H, W, cover, dim, fading, loading, near, pace, reach } from "./frames.js";
+import { Confetti, Frames, H, W, cover, dim, fading, film, loading, near, pace, reach } from "./frames.js";
 import { AIM, PATH } from "./glide.js";
 import { BOX } from "./tips.js";
 import { Dresser } from "./wear.js";
 
-const frames = new Frames({ home: 1, low: 24, idle: 16, err: 1, head: 33, beam: 16 }, new Dresser("museum"), ["low", "idle", "err"], { run: 48, final: 90 }), run = new Clip("run"), final = new Clip("final");
+const frames = new Frames({ home: 1, low: 24, idle: 16, err: 1, head: 33, beam: 16 }, new Dresser("museum"), ["low", "idle", "err"], { run: 48, final: 90 }), run = film("run"), final = film("final");
 const { low: HERO, head: HEAD } = BOX;                                   // где на сцене лежат вырезанные куски
 
 export class MuseumGame {
@@ -21,13 +21,15 @@ export class MuseumGame {
   get story() { return t`Присел, и герой прячется`; }
   finale = 5600;                                                         // мс на концовку
 
-  // Едет вся картинка: зал роликом, герой в своей одежде кадрами поверх. Пока ролик не показал первый кадр, под героем тот же зал картинкой
-  moving(ctx, name, clip) { if (!clip.draw(ctx)) frames.draw(ctx, "home", 0); frames.over(ctx, name, PATH[name], clip.frame); }
+  // Едет вся картинка: зал роликом (на телевизоре картинками), герой в своей одежде кадрами поверх. Пока ролик не показал первый кадр, под героем тот же зал картинкой
+  moving(ctx, name, clip, dt) { if (!clip.draw(ctx, dt)) frames.draw(ctx, "home", 0); frames.over(ctx, name, PATH[name], clip.frame); }
 
   onEvent(event) {
     if (event.type === "rep") this.running = run.play();
     if (event.type === "done" && !event.enough && this.running) { run.stop(); this.finished = final.play(); }
   }
+
+  mend(times) { if (times > 2) this.running = this.finished = false; }    // кадр не рисуется несколько раз подряд: перебежку пропускаем, герой остаётся в зале
 
   draw(ctx, w, h, dt, coach) {
     if (this.finished) final.hold(!dt); else if (this.running) run.hold(!dt);
@@ -43,10 +45,10 @@ export class MuseumGame {
     this.light = near(this.light, working && !this.running && !hidden && !coach.mistake ? 1 : 0, dt, 6);
 
     ctx.save(); cover(ctx, w, h, 0.37 + 0.38 * Math.max(0, Math.min(1, (this.end - 1.6) / 1.4)));       // на узком экране в конце едем за героем к двери
-    if (this.finished) this.moving(ctx, "final", final);
+    if (this.finished) this.moving(ctx, "final", final, dt);
     else if (this.running) {
-      run.video.playbackRate = coach?.mistake ? 3 : working && coach.step !== "down" && coach.progress > 0.4 ? 2 : 1;           // уже приседаешь снова или ошибся: добегает быстрее
-      this.moving(ctx, "run", run);
+      run.speed = coach?.mistake ? 3 : working && coach.step !== "down" && coach.progress > 0.4 ? 2 : 1;           // уже приседаешь снова или ошибся: добегает быстрее
+      this.moving(ctx, "run", run, dt);
       if (run.over) { this.running = false; this.beam = 0; run.rewind(); }
     } else {
       frames.draw(ctx, "home", 0);

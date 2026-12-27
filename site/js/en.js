@@ -508,6 +508,7 @@ export const EN = {
   "Телефон подключён": "Phone connected", "Закончи знакомство на нём, и здесь появится твоё меню.": "Finish the setup on it and your menu will appear here.",
   "Телефон включает камеру": "Your phone is starting the camera", "Поставь его так, чтобы он тебя видел. Занятие появится здесь само.": "Place it so it can see you. The session will appear here by itself.",
   "Посмотри на телефон": "Look at your phone", "Ответь там, болит ли сейчас. Потом телефон включит камеру, а занятие появится здесь.": "Answer there if anything hurts now. Then the phone starts its camera and the session appears here.",
+  "Последняя ошибка игры: {0}": "Last game error: {0}",
   "Телефон: {0}": "Phone: {0}", "Дневник и программа лежат на телефоне. Режим и язык меняют там же.": "Your diary and program are kept on the phone. Change the mode and language there too.",
   "Отключить телефон": "Disconnect the phone", "Отключаю телефон": "Disconnecting the phone", "Звук": "Sound", "В меню": "To the menu",
   "Видео нет, но камера": "No video, but the camera",

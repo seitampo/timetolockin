@@ -97,23 +97,73 @@ export class Clip {
   }
   // Кадр ролика вместе с его номером: герой рисуется по этому номеру и не расходится с залом ни на кадр
   keep(time) {
-    const { video } = this; plate ??= document.createElement("canvas"); if (plate.width !== video.videoWidth) { plate.width = video.videoWidth; plate.height = video.videoHeight; }
+    const { video } = this; if (!video.videoWidth || !(time >= 0)) return; plate ??= document.createElement("canvas"); if (plate.width !== video.videoWidth) { plate.width = video.videoWidth; plate.height = video.videoHeight; }
     plate.getContext("2d").drawImage(video, 0, 0); if (this.blind === undefined) this.blind = empty(plate); this.frame = Math.round(time * this.rate); this.shown = true;
   }
   // false значит, что ролик не загрузился или браузер не дал его включить: игра идёт дальше без него
-  play() { if (!this.video || this.blind) return false; this.stuck = this.shown = this.held = false; this.frame = 0; if (this.video.currentTime) this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
+  play() { if (!this.video || this.blind) return false; this.stuck = this.shown = this.held = false; this.frame = this.waited = 0; if (this.video.currentTime) this.video.currentTime = 0; this.speed = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
   stop() { this.video?.pause(); }
   hold(on) { if (on === this.held) return; this.held = on; if (on) this.stop(); else if (!this.over) this.video.play().catch(() => { this.stuck = true; }); }      // занятие на паузе, и ролик тоже
   rewind() { if (this.video) this.video.currentTime = 0; }                // заранее, чтобы следующий пуск был сразу
-  get over() { return this.stuck || this.blind || this.video.ended; }
-  draw(ctx) { if (!this.video.requestVideoFrameCallback && this.video.readyState >= 2) this.keep(this.video.currentTime); if (this.shown) ctx.drawImage(plate, 0, 0, W, H); return this.shown; }
+  set speed(rate) { try { if (this.video.playbackRate !== rate) this.video.playbackRate = rate; } catch { /* браузер другую скорость не умеет: герой бежит как обычно */ } }
+  get over() { return this.stuck || this.blind || !this.video || this.video.ended; }
+  // Полторы секунды нет ни одного нового кадра: браузер ролик не играет, и ждать его конца бесполезно
+  draw(ctx, dt) {
+    const { frame } = this; this.waited = frame === this.last ? this.waited + dt : 0; this.last = frame; if (this.waited > 1.5) this.stuck = true;
+    if (!this.video.requestVideoFrameCallback && this.video.readyState >= 2) this.keep(this.video.currentTime); if (this.shown) ctx.drawImage(plate, 0, 0, W, H); return this.shown;
+  }
 }
+
+// То же самое без видео, для телевизора. Он обычно играет только одно видео сразу, а оно занято картинкой с телефона.
+// Кадры лежат подряд в одном файле (tools/scenes/reel.py), распаковываем их на несколько вперёд, а показанные сразу выбрасываем
+const AHEAD = 6, WAITING = 3;                                             // столько кадров распаковано во время показа и пока ролик ждёт своей очереди
+export class Reel {
+  constructor(name, rate = 30) { this.name = name; this.rate = rate; this.images = new Map(); this.every = 1; }
+  fetch() { return download(`${this.name}.reel`).catch(() => {}); }
+  load() {
+    this.wanted = true; this.loading ??= (async () => {
+      const blob = await download(`${this.name}.reel`), numbers = async (from, count) => { const view = new DataView(await new Response(blob.slice(from, from + 4 * count)).arrayBuffer()); return Array.from({ length: count }, (_, i) => view.getUint32(4 * i, true)); };
+      const [count] = await numbers(0, 1), sizes = await numbers(4, count); let at = 4 + 4 * count;
+      this.parts = sizes.map((size) => blob.slice(at, at += size, "image/webp")); this.rewind();
+    })().catch(() => { this.loading = null; });
+    return this.loading;
+  }
+  free() { this.wanted = false; this.parts = this.loading = null; this.clear(() => false); }
+  clear(keep) { for (const [i, image] of this.images) if (!keep(i)) { image?.close?.(); this.images.delete(i); } }          // null: ещё распаковывается
+  get step() { return this.every * Math.max(1, Math.round(this.speed)); }  // берём каждый такой кадр: на двойной скорости или на слабом телевизоре через один
+  // Распаковываем кадры от first и дальше. Кадр, который за это время стал не нужен, сразу отдаём
+  ahead(first, count = AHEAD) {
+    const { parts, step } = this; if (!parts || !this.wanted) return;
+    const need = Array.from({ length: count }, (_, i) => first + i * step).filter((i) => i < parts.length); this.clear((i) => need.includes(i) || (this.images.get(i) && i >= first && i < first + count));
+    for (const i of need) if (!this.images.has(i)) {
+      this.images.set(i, null);
+      createImageBitmap(parts[i]).then((image) => { if (this.parts === parts && this.images.get(i) === null) this.images.set(i, image); else image.close(); }, () => { if (this.parts === parts) this.images.delete(i); });
+    }
+  }
+  play() { if (!this.parts) return false; this.time = this.waited = this.late = this.frame = 0; this.speed = 1; this.held = this.stuck = false; this.now = -1; this.ahead(0); return true; }
+  stop() { this.held = true; }
+  hold(on) { this.held = on; }
+  rewind() { this.now = -1; this.speed = 1; this.ahead(0, WAITING); }
+  get over() { return this.stuck || !this.parts || this.time * this.rate >= this.parts.length; }
+  // Идёт по часам, но не дальше распакованного. Телевизор не успевает: дальше берём кадры реже. Кадра нет полторы секунды: идём дальше без перебежки
+  draw(ctx, dt) {
+    if (!this.parts) return false;
+    const last = this.parts.length - 1, goal = Math.min(last, Math.floor((this.time + (this.held ? 0 : dt * this.speed)) * this.rate));
+    let next = goal; while (next > this.now && !this.images.get(next)) next -= 1;
+    if (goal - next < this.step) this.time += this.held || next < 0 ? 0 : dt * this.speed; else { this.time = Math.max(this.time, (next + this.step - 0.01) / this.rate); if (this.speed === 1 && (this.late += dt) > 0.3 && this.every < 4) { this.every += 1; this.late = 0; } }
+    this.waited = next > this.now || this.held || goal === this.now ? 0 : this.waited + dt; if (this.waited > 1.5) this.stuck = true;
+    if (next > this.now) { this.now = next; this.frame = Math.round(next * 60 / this.rate); this.ahead(next); }
+    const image = this.images.get(this.now); if (image) ctx.drawImage(image, 0, 0, W, H);
+    return Boolean(image);
+  }
+}
+export const film = (name) => TV ? new Reel(name) : new Clip(name);
 
 // Картинка закрывает весь экран. Если экран узкий, края обрезаются, а место focus (доля ширины) остаётся видно.
 // side: сколько запасной картинки нарисовано слева и справа от сцены. На широком окне видно её, а верх и низ не срезаются
 export function cover(ctx, w, h, focus, side = 0) {
   const k = Math.max(w / (W + 2 * side), h / H), left = Math.min(side * k, Math.max(w - (W + side) * k, w / 2 - focus * W * k));
-  ctx.imageSmoothingQuality = k * ctx.canvas.width / w < 1.4 * SCALE ? "medium" : "low";       // уменьшать надо аккуратно, а почти один к одному хватает простого и быстрого
+  ctx.imageSmoothingQuality = k * ctx.canvas.width / w < (TV ? 1 : 1.4) * SCALE ? "medium" : "low";       // уменьшать надо аккуратно, а почти один к одному хватает простого и быстрого. Старый браузер телевизора на medium рисовал 5 кадров в секунду вместо 60
   ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
 }
 
