@@ -10,6 +10,7 @@ import { readCommand, readJob } from "./remote.js";
 import { packWish, readHi } from "./who.js";
 import { Phone, Workout, beginItem, finishWorkout, nextItem, pauseWorkout, startWorkout } from "./workout.js";
 import { openConnect } from "./screens/connect.js";
+import { heroScene } from "./screens/hero.js";
 
 let result = null, lastCommand = null, lastNews = "", lastSent = 0;          // result: { job, session }, чем закончилось последнее занятие
 let guest = { me: null, seen: null, visit: -1, ask: false, agreed: "" }, wish = null, begin = null;      // guest: телефон на связи и что из его данных мы уже показали. wish и begin ждут ответа телефона
@@ -71,7 +72,7 @@ function follow(name) {
   else if (!MENU.includes(document.body.dataset.screen)) go.home();
 }
 function look(title, words) {
-  show("connect", null, el("div", { class: "scene" }), el("div", { class: "side tell" }, el("div", { class: "row spread" }, logo(), Store.guest ? button([icon("left"), t`Назад`], () => { begin = null; go.home(); }, "back") : null), heading(title), el("p", { class: "lead" }, words)));
+  show("connect", null, heroScene("call"), el("div", { class: "side tell" }, el("div", { class: "row spread" }, logo(), Store.guest ? button([icon("left"), t`Назад`], () => { begin = null; go.home(); }, "back") : null), heading(title), el("p", { class: "lead" }, words)));
 }
 // Про боль спрашивает телефон: экран видят все, кто в комнате
 const askPain = () => look(t`Посмотри на телефон`, t`Ответь там, болит ли сейчас. Потом телефон включит камеру, а занятие появится здесь.`);
@@ -142,7 +143,7 @@ export function tellPhone(now) {
   const away = Phone.away(now); sleepy(away && Boolean(Store.guest) && !Workout.active);
   if (away) { if (Store.guest && !Workout.active && now - Phone.lastHeard > (Store.data.players.length ? FORGET_OWN : FORGET)) forget(); return; }
   if (now - lastSent < 100) return;
-  const fresh = { ...news(), seen: guest.seen, pair: guest.ask ? door.secret : undefined, wish: wish ?? undefined, begin: begin ?? undefined }, key = JSON.stringify(fresh);
+  const fresh = { ...news(), seen: guest.seen, pair: guest.ask ? door.secret : undefined, wish: wish ?? undefined, begin: begin ?? undefined, pic: Phone.blind || undefined }, key = JSON.stringify(fresh);
   if (key === lastNews && now - lastSent < (Workout.active ? 500 : 1000)) return;
   lastNews = key; lastSent = now; Phone.link.say({ at: Math.round(now), ...fresh });
 }

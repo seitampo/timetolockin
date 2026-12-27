@@ -192,7 +192,7 @@ function drawPreview() {
   if (!w) return;
   if (preview.width !== w || preview.height !== h) { preview.width = w; preview.height = h; }
   ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1);                                        // как в зеркале
-  if (source.video) ctx.drawImage(source.video, 0, 0, w, h); else { ctx.fillStyle = "#141a44"; ctx.fillRect(0, 0, w, h); }   // телефон на связи через сервер: видео туда не отправляем, рисуем только точки
+  if (source.video) ctx.drawImage(source.video, 0, 0, w, h); else { ctx.fillStyle = "#141a44"; ctx.fillRect(0, 0, w, h); }
   if (source.points && coach.joints) {
     const { bones } = coach.body, j = coach.joints, wrong = coach.liveError || coach.mistake, error = wrong && coach.exercise.errors[wrong], bad = error ? error.parts : [];
     ctx.lineCap = "round"; ctx.lineWidth = w / 60;
@@ -203,6 +203,10 @@ function drawPreview() {
     ctx.fillStyle = "#fff"; for (const name of new Set(bones.flat())) { ctx.beginPath(); ctx.arc(j[name].x, j[name].y, w / 80, 0, 7); ctx.fill(); }
   }
   ctx.restore();
+  if (!source.video && source.points) {                                                     // телефон на связи через сервер: видео туда не отправляем. Говорим словами, что камера работает
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = `600 ${w / 15}px "Golos Text", system-ui, sans-serif`;
+    [t`Видео нет, но камера`, t`тебя видит`].forEach((line, i) => ctx.fillText(line, w / 2, h - w * (0.15 - i * 0.085)));
+  }
   preview.classList.toggle("bad", Boolean(coach.problem || coach.mistake));
 }
 

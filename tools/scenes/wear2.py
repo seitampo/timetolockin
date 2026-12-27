@@ -165,13 +165,14 @@ def phones(col,cush,band=None):
 def straps(h,top,m,w=.10,t=.04):
     """лямки ложатся на ту кофту, которая надета"""
     big=[o for o in top if any(k in o.name for k in('loft','copy','jersey','Jersey','flat')) or o.type=='MESH'];big+=[o for o in h.parts if o.name.startswith('Shoulder')];hit=rays(big);O=[]
+    side=rays([o for o in big if not any('Arm' in g.name or 'arm' in g.name for g in o.vertex_groups)] or big)      # под мышкой лямка идёт по телу, а не по рукаву
     for s in(1,-1):
         P=[];N=[];x=s*.235;c=V((x,0,1.60))
         for i in range(17):
             a=R(28+142*i/16);d=V((0,math.cos(a),math.sin(a)));g=hit(c+d*2,-d)
             if g:P.append(g[0]+g[1]*(t*.45));N.append(g[1])
         for i in range(11):
-            u=i/10;a=R(-62*1.0+ (62-0+38)*u);z=1.50-.20*min(1,u*1.3);d=V((s*math.cos(a),math.sin(a),0));g=hit(V((0,0,z))+d*2,-d)
+            u=i/10;a=R(-62*1.0+ (62-0+38)*u);z=1.50-.20*min(1,u*1.3);d=V((s*math.cos(a),math.sin(a),0));g=side(V((0,0,z))+d*2,-d)
             if g:P.append(g[0]+g[1]*(t*.45));N.append(g[1])
         O.append(on(h,rib(soft(P,5),[tuple(n) for n in soft(N,5)],w,t,m),'Torso'))
     return O

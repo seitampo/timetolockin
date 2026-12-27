@@ -3,12 +3,13 @@ import { t } from "../i18n.js";
 import { CONFIG } from "../config.js";
 import { Pair } from "../pair.js";
 import { button, el, go, heading, icon, languageChoice, logo, page, panel, show } from "../dom.js";
+import { heroScene } from "./hero.js";
 
 const address = () => el("b", {}, CONFIG.site.replace("https://", "").replace(/\/$/, ""));
 
 // Самый первый вход на телефоне: сразу зовём отсканировать код, но без экрана тоже можно
 export function openMeet() {
-  show("connect", null, el("div", { class: "scene" }), el("div", { class: "above" }, logo()), el("div", { class: "side meet" }, heading(t`Подключи большой экран`),
+  show("connect", null, heroScene("call"), el("div", { class: "above" }, logo()), el("div", { class: "side meet" }, heading(t`Подключи большой экран`),
     el("p", { class: "lead" }, t`Открой `, address(), t` на телевизоре или ноутбуке и отсканируй код. Дальше телефон будет находить экран сам.`),
     button([icon("qr"), t`Сканировать QR`], () => go.scan({ oncode: (code) => { Pair.connect({ code }); go.welcome(); }, onalone: go.welcome, onclose: openMeet }), "primary"),
     button([icon("phone"), t`Пока без экрана`], go.welcome, "line"), el("div", { class: "extra" }, languageChoice())));

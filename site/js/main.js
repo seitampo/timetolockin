@@ -8,6 +8,7 @@ import { Pair } from "./pair.js";
 import { openMeet, pairButton } from "./screens/screen.js";
 import { openHome } from "./screens/home.js";
 import { openSettings, openWelcome } from "./screens/people.js";
+import { heroFrame } from "./screens/hero.js";
 import { openWardrobe, wardrobeFrame } from "./screens/wardrobe.js";
 import { openPain } from "./screens/session.js";
 import { openProgress } from "./screens/progress.js";
@@ -41,7 +42,7 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);                                 // в начале: ошибка в одном кадре не остановит приложение
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  workoutFrame(dt, now); remoteFrame(now); tellPhone(now); wardrobeFrame(now);
+  workoutFrame(dt, now); remoteFrame(now); tellPhone(now); wardrobeFrame(now); heroFrame(now);
 }
 
 // Кнопки занятия. Если занятие идёт на большом экране, нажатие уходит туда

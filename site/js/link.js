@@ -129,8 +129,9 @@ export class ScreenLink {
       // Видео берём только от того телефона, который шлёт точки. 700 килобит в секунду хватает для угла экрана и не греет телефон
       peer.on("call", (call) => {
         if (!this.phone || call.peer !== this.phone.peer) return;
-        call.on("stream", (stream) => { this.video = this.video || Object.assign(document.createElement("video"), { muted: true, playsInline: true }); this.video.srcObject = stream; this.video.play().catch(() => {}); });
-        call.on("close", () => { if (this.video) this.video.srcObject = null; });
+        let video = null;                                                       // у каждого звонка свой <video>: прошлый звонок браузер закрывает с опозданием, и он не должен погасить новый
+        call.on("stream", (stream) => { if (video) return; video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, srcObject: stream }); video.play().catch(() => {}); if (this.video) this.video.srcObject = null; this.video = video; });
+        call.on("close", () => { if (video) video.srcObject = null; if (this.video === video) this.video = null; });
         call.answer(undefined, { sdpTransform: (sdp) => sdp.replace(/(m=video.*\r\n(?:i=.*\r\n)?c=.*\r\n)/, "$1b=AS:700\r\n") });
       });
       peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });   // уже подключённый телефон это не трогает
@@ -162,7 +163,7 @@ export class PhoneLink {
   _news(news) {
     if (!news) return;
     if (news.me && news.me !== this.me) { if (this.mine) this._away("bye"); return; }          // экран говорит уже с другим телефоном. Пока он не ответил нам ни разу, это просто старые новости
-    this.mine = true; this.onnews(news);
+    this.mine = true; this.wantsPicture = news.pic === true; this.onnews(news);
   }
   _away(why) { if (this.closed) return; if (why === "bye") this.close(); this._state(false); this.onaway(why); }
   _waitDirect() {
@@ -215,6 +216,9 @@ export class PhoneLink {
   }
   hide() { this.stream = null; this.call?.close(); this.call = null; }
 
+  // Экран просит снимки, потому что видео у него не показывается. Шлём их, только если до экрана ничего чужого нет: на сервер картинку не отправляем
+  get pictures() { return Boolean(this.wantsPicture) && !this.closed && (LOCAL ? !this.busy : Boolean(this.link?.open) && this.link.dataChannel.bufferedAmount === 0); }
+
   // Отправляет кадр. Если прошлый ещё не ушёл, этот пропускаем: опоздавшие точки не нужны
   send(packet) {
     if (this.closed) return;
@@ -227,7 +231,7 @@ export class PhoneLink {
     const direct = Boolean(this.link && this.link.open), relay = this.relays.find((r) => r.ready);
     this._state(direct || Boolean(relay));
     if (direct) { if (this.link.dataChannel.bufferedAmount < 4000) this.link.send(packet); }
-    else if (relay) relay.send(packet).catch(() => {});
+    else if (relay) { delete packet.pic; relay.send(packet).catch(() => {}); }        // связь могла оборваться только что: снимок на сервер не уходит никогда
   }
 
   async _post(packet) {
@@ -249,6 +253,9 @@ const POSE = 33, HAND = 21, round = (value, digits) => Math.round(value * digits
 export function packFrame(time, points, width, height, kind = "pose", hand = 0) {
   return { ...(kind === "hand" ? { s: round(hand, 100) } : {}), t: Math.round(time), w: width, h: height, k: kind, p: points ? points.flatMap((q) => [round(q.x, 1e4), round(q.y, 1e4), kind === "hand" ? round(q.z, 1e4) : round(q.visibility, 100)]) : null };
 }
+// Снимок с камеры: маленький JPEG в base64. PeerJS не отправляет сообщения длиннее 16 килобайт
+export const PICTURE = 12000;
+export const readPicture = (packet) => (typeof packet?.pic === "string" && packet.pic.length <= PICTURE && /^[A-Za-z0-9+/]+=*$/.test(packet.pic) ? packet.pic : null);
 // Возвращает null, если пришло что-то непонятное
 export function unpackFrame(packet) {
   const { t, w, h, k, p, s } = packet || {}, count = k === "hand" ? HAND : POSE;

@@ -114,3 +114,15 @@ test("знакомые телефон и экран: без общей тайн�
   await a.send({ t: 200, me: "a" }); await new Promise((r) => { setTimeout(r, 30); }); assert.deepEqual(packets, ["a", "b"]); assert.equal(news.a.length, 1);      // старый телефон больше не слышим и он нас тоже
   a.close(); b.close();
 });
+
+test("снимок с камеры идёт только напрямую: на чужой сервер не попадает, даже если связь только что оборвалась", async () => {
+  const { PICTURE, PhoneLink, readPicture } = await import("../site/js/link.js"), sent = { direct: [], relay: [] };
+  const phone = Object.assign(Object.create(PhoneLink.prototype), { relays: [{ ready: true, send: async (packet) => { sent.relay.push(packet); } }], onstate() {}, onnews() {}, again() {}, me: "a", mine: true });
+  const link = { open: true, dataChannel: { bufferedAmount: 0 }, send: (packet) => sent.direct.push(packet) };
+  phone._news({ me: "a", pic: true }); assert.equal(phone.pictures, false, "прямой связи нет, снимок не делаем");
+  phone.send({ t: 1, pic: "AAAA" }); assert.equal("pic" in sent.relay[0], false); assert.equal(sent.relay[0].t, 1);
+  phone.link = link; assert.equal(phone.pictures, true); phone.send({ t: 2, pic: "AAAA" }); assert.equal(sent.direct[0].pic, "AAAA"); assert.equal(sent.relay.length, 1);
+  link.open = false; assert.equal(phone.pictures, false); phone.send({ t: 3, pic: "AAAA" }); assert.equal("pic" in sent.relay[1], false);
+  phone._news({ me: "a" }); link.open = true; assert.equal(phone.pictures, false, "экран больше не просит");
+  for (const bad of [null, {}, { pic: 5 }, { pic: "<svg>" }, { pic: "A".repeat(PICTURE + 1) }]) assert.equal(readPicture(bad), null);
+});

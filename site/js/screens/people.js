@@ -3,6 +3,7 @@ import { t } from "../i18n.js";
 import { AREAS } from "../exercises.js";
 import { Store, streak, weekPoints } from "../storage.js";
 import { Look, button, choice, el, go, heading, icon, languageChoice, logo, page, panel, plural, serious, show, storageNotice, view } from "../dom.js";
+import { heroScene } from "./hero.js";
 import { modes, openSides } from "./sides.js";
 
 // mode: режим, если его уже выбрали. Иначе спрашиваем здесь же
@@ -22,7 +23,7 @@ function personForm(onsave, submit, mode = null) {
 export function openWelcome() { openSides(openName); }
 function openName(mode) {
   Look.now = mode;
-  show("welcome", null, el("div", { class: "scene" }), el("div", { class: "side" }, el("div", { class: "row spread" }, logo(), button([icon("left"), t`Назад`], openWelcome, "back")), storageNotice(),
+  show("welcome", null, heroScene("room"), el("div", { class: "side" }, el("div", { class: "row spread" }, logo(), button([icon("left"), t`Назад`], openWelcome, "back")), storageNotice(),
     heading(mode === "game" ? t`Управляй игрой своим движением` : t`Упражнения под присмотром камеры`), el("p", { class: "lead" }, t`Это упражнения для колена, плеча и пальцев. Камера видит движение, а тренер считает повторы и говорит, что исправить.`),
     personForm(go.home, t`Поехали`, mode),
     el("p", { class: "small" }, t`Это учебный проект, а не лечение. Если что-то болит, опухло или недавно была травма, сначала покажись врачу. Мы показали упражнения врачу, врач их в целом одобрил. Это наш пересказ: числа и пользу врач не проверял.`),
