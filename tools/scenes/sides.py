@@ -1,5 +1,6 @@
 # Комната выбора режима: слева угол героя, справа спокойный зал для упражнений. Снимается вся сразу, вокруг зрителя, браузер потом поворачивает камеру (site/js/turn.js).
 # python sides.py имя.webp [сэмплы] [ширина картинки]. Картинка: 190 градусов в ширину, 56 в высоту.
+# python sides.py hop папка [сэмплы] [ширина] [номера через запятую]: 24 кадра, где герой подпрыгивает и машет. Снимается только его кусок картинки, REGION.
 import sys;sys.path.insert(0,'.');A=sys.argv[:]
 import closet
 from closet import *
@@ -62,7 +63,13 @@ def lights():
         for a in(area((-2.4,9.8,6.4),(1,7.6,1.8),300,1.6,'#ff9c78'),area((3.6,9.6,6.6),(1,7.4,2.6),170,1.4,'#ffd9a0')):a.visible_glossy=False
     def right():area((6.5,2.5,8),(0,8.6,1.6),900,3.2,'#fff8ee');area((-5,1.5,5),(0,9,2),330,5,'#e6efff')
     turn(45,left);turn(-45,right)
-def main(out,q,w):
+REGION=(-44,-20,-25,18)          # кусок с героем: от и до в градусах по горизонтали, потом по вертикали
+def hop(t):
+    """t от 0 до 1, один круг: присел, подпрыгнул, приземлился, рука за это время качнулась дважды"""
+    bump=lambda c,w:math.exp(-(((t-c+.5)%1-.5)/w)**2)
+    up=.24*max(0,math.sin(math.pi*(t-.24)/.36)) if .24<t<.6 else 0;low=.13*bump(.15,.075)+.11*bump(.67,.07);w=math.sin(4*math.pi*t);b=math.sin(2*math.pi*(t-.1))
+    return dict(up=up,hip=(0,0,1.13-low),torso=(-2-26*low,-3+1.5*b,0),head=(-2+20*low-10*up,-7+3*b,-4),hands=((1.25+.20*w,-.25,2.68-.16*max(0,w)-.03*max(0,-w)-low*.7+up*.15),(-.78-.45*up,-.34,1.22-low*.5+up*.7)),key=18+12*b)
+def main(out,q,w,frames=None):
     h_=round(w*TALL/WIDE);s=setup(w,h_,q,world='#b9b9dc',strength=.45);s.cycles.adaptive_threshold=.02;s.cycles.max_bounces=6;hd.fabrics();h=Hero();s.render.image_settings.file_format='WEBP';s.render.image_settings.quality=96
     turn(45,game);turn(-45,calm)
     planks(-1,[mat('f1','#94596a',.42),mat('f2','#835064',.42),mat('f3','#a0646f',.42)]);planks(1,[mat('o1','#d8bd97',.5),mat('o2','#cfb189',.5),mat('o3','#dfc7a4',.5)])
@@ -71,7 +78,12 @@ def main(out,q,w):
         mat=((40,)*3,.5,.012,.12),mat2=((40,)*3,.5,.012,.12),cb=((5,5,.8),.35,.015,.20,.42),ck=((8,1.2,8),.4,.015,.26,.42,None,7),oak=((8,8,1.2),.4,.015,.22,.45,None,7)).items():detail(n,*a)
     for f in('f1','f2','f3','o1','o2','o3'):detail(f,(3.5,.55,3),.4,.02,.26 if f[0]=='f' else .14,.36,None,7)
     lights();x,y,z=at(45,1.5,7.15,.085)
-    h.pose(loc=(x,y,z),yaw=45+6,hip=(0,0,1.13),torso=(-2,-3,0),head=(-2,-7,-4),hands=((1.12,-.25,2.62),(-.78,-.34,1.22)),elbow=((1,.2,-.6),(-1,.5,-.1)),feet=((.42,0,.383),(-.42,0,.383)),footr=((0,0,10),(0,0,-10)),key=18,face='happy');hd.skin(h);hd.mouth(h)
+    def stand(up=0,hip=(0,0,1.13),torso=(-2,-3,0),head=(-2,-7,-4),hands=((1.12,-.25,2.62),(-.78,-.34,1.22)),key=18):h.pose(loc=(x,y,z+up),yaw=45+6,hip=hip,torso=torso,head=head,hands=hands,elbow=((1,.2,-.6),(-1,.5,-.1)),feet=((.42,0,.383),(-.42,0,.383)),footr=((0,0,10),(0,0,-10)),key=key,face='happy')
+    stand();hd.skin(h);hd.mouth(h)
     c=bpy.data.cameras.new('c');c.type='PANO';P=c if hasattr(c,'panorama_type') else c.cycles;P.panorama_type='EQUIRECTANGULAR';P.latitude_min,P.latitude_max=R(-TALL/2),R(TALL/2);P.longitude_min,P.longitude_max=R(-WIDE/2),R(WIDE/2)
-    o=link(bpy.data.objects.new('c',c));o.location=(0,0,EYE);o.rotation_euler=(R(90),0,0);s.camera=o;s.render.filepath=out;bpy.ops.render.render(write_still=True)
-if __name__=='__main__':main(A[1],int(A[2]) if len(A)>2 else 96,int(A[3]) if len(A)>3 else 4800)
+    o=link(bpy.data.objects.new('c',c));o.location=(0,0,EYE);o.rotation_euler=(R(90),0,0);s.camera=o
+    if frames is None:s.render.filepath=out;bpy.ops.render.render(write_still=True);return
+    r=s.render;r.use_border=r.use_crop_to_border=r.use_persistent_data=True;a,b,c_,d=REGION;r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=(a+WIDE/2)/WIDE,(b+WIDE/2)/WIDE,(c_+TALL/2)/TALL,(d+TALL/2)/TALL
+    for i in frames:stand(**hop(i/24));hd.mouth(h);bpy.context.view_layer.update();r.filepath=f'{out}/h{i:02d}.webp';bpy.ops.render.render(write_still=True)
+if __name__=='__main__' and A[1]=='hop':main(A[2],int(A[3]),int(A[4]),[int(i) for i in A[5].split(',')] if len(A)>5 else range(24))
+elif __name__=='__main__':main(A[1],int(A[2]) if len(A)>2 else 96,int(A[3]) if len(A)>3 else 4800)

@@ -258,7 +258,7 @@ export const EN = {
   "Управляй игрой своим движением": "Play the game with your own movement",
   "Это упражнения для колена, плеча и пальцев. Камера видит движение, а тренер считает повторы и говорит, что исправить.": "Exercises for the knee, shoulder and fingers. The camera sees your movement, and the coach counts reps and tells you what to fix.",
   "Поехали": "Let's go",
-  "Это учебный проект, а не лечение. Упражнения и числа ещё не проверил врач. Если что-то болит, опухло или недавно была травма, сначала покажись врачу.": "This is a student project, not medical treatment. A doctor has not checked the exercises and numbers yet. If something hurts, is swollen or was recently injured, see a doctor first.",
+  "Это учебный проект, а не лечение. Если что-то болит, опухло или недавно была травма, сначала покажись врачу. Мы показали упражнения врачу, врач их в целом одобрил. Это наш пересказ: числа и пользу врач не проверял.": "This is a student project, not medical treatment. If something hurts, is swollen or was recently injured, see a doctor first. We showed the exercises to a doctor, who approved them in general. This is our retelling: the doctor did not test the numbers or the benefit.",
 
   "{0} за 7 дней, {1} подряд": "{0} in 7 days, {1} in a row",
   "Сейчас занимается": "Training now", "Выбрать": "Choose", "Кто занимается": "Who is training",
@@ -397,7 +397,7 @@ export const EN = {
   "Делаю это упражнение": "I do this exercise",
   "Не делаю": "Not doing it",
   "Сделать только это": "Do only this one",
-  "Врач назначил другие числа? Поставь их здесь. Числа в программе временные, врач их ещё не проверил.": "Did your doctor give you other numbers? Set them here. The numbers in the program are temporary, a doctor has not checked them yet.",
+  "Врач назначил другие числа? Поставь их здесь. Числа в программе временные, врач их не проверял.": "Did your doctor give you other numbers? Set them here. The numbers in the program are temporary, a doctor has not checked them.",
   "день с занятиями на этой неделе": "day with training this week",
   "дня с занятиями на этой неделе": "days with training this week",
   "дней с занятиями на этой неделе": "days with training this week",
