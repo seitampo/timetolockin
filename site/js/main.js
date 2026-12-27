@@ -1,8 +1,11 @@
 // Запуск: какие есть экраны, кнопки, клавиши и главный цикл, который рисует каждый кадр.
 import { Store } from "./storage.js";
-import { $, HANDHELD, TV, go, view } from "./dom.js";
+import { $, EMBEDDED, HANDHELD, TV, go, view } from "./dom.js";
 import { translatePage } from "./i18n.js";
-import { jobDone, openScreen, tellPhone } from "./big-screen.js";
+import { useArrows } from "./arrows.js";
+import { beginOnPhone, jobDone, knowsPhone, openGuest, openScreen, tellPhone, waitPhone } from "./big-screen.js";
+import { Pair } from "./pair.js";
+import { openMeet, pairButton } from "./screens/screen.js";
 import { openHome } from "./screens/home.js";
 import { openSettings, openWelcome } from "./screens/people.js";
 import { openWardrobe, wardrobeFrame } from "./screens/wardrobe.js";
@@ -14,6 +17,25 @@ import { Remote, flipCamera, openRemote, press, remoteFrame } from "./screens/re
 import { Practice, Workout, finishWorkout, nextItem, pauseWorkout, startWorkout, toggleMute, workoutFrame } from "./workout.js";
 
 Object.assign(go, { home: openHome, welcome: openWelcome, settings: openSettings, pain: openPain, progress: openProgress, program: openProgram, wardrobe: openWardrobe, workout: startWorkout, scan: openScan, remote: openRemote, screen: openScreen, jobDone });
+
+// Меню, которое видно сразу на телефоне и на большом экране
+const menu = { home: openHome, program: openProgram, wardrobe: openWardrobe, progress: openProgress };
+// Нарисовать открытый экран заново: данные изменились на другом устройстве. Рамка остаётся на той же кнопке
+go.redraw = () => {
+  const { screen } = document.body.dataset, buttons = () => [...document.querySelectorAll("#top button, #page button")], at = buttons().indexOf(document.activeElement);
+  if (!menu[screen] || !$("play").hidden) return;
+  menu[screen](); if (at >= 0) buttons()[at]?.focus();
+};
+if (HANDHELD) {                                                  // телефон рассказывает экрану, что на нём открыли
+  const pages = { ...menu, pain: openPain, remote: openRemote, settings: openSettings, welcome: openWelcome, scan: openScan };
+  for (const [name, open] of Object.entries(pages)) go[name] = (...about) => { Pair.show(name === "remote" ? "camera" : menu[name] || name === "pain" ? name : "other"); return open(...about); };
+  Pair.onchange = (saved) => { if (saved) go.redraw(); $("pair")?.replaceWith(pairButton()); };
+  Pair.onbegin = (only) => { if (Store.player && !Workout.active && !Remote.active) go.pain({ view: view(), only }); };
+} else {
+  go.pain = (about) => (Store.guest ? beginOnPhone(about) : openPain(about));
+  go.settings = () => (Store.guest ? openGuest() : openSettings());
+}
+if (TV) useArrows();
 
 let last = performance.now();
 function frame(now) {
@@ -47,20 +69,20 @@ for (const type of ["touchstart", "touchend", "touchcancel"]) $("stage").addEven
 }, { passive: false });
 addEventListener("blur", () => { Practice.pressed = Practice.mistake = false; });
 
-// Телефон прочитал код обычной камерой: ссылка кончается на #482915. Спрашиваем про боль и сразу подключаемся.
+// Телефон прочитал код обычной камерой: ссылка кончается на #482915. Подключаемся к этому экрану и открываем меню.
 // Код из адреса убираем, чтобы обновление страницы не подключалось к старому экрану
 function start() {
   const code = HANDHELD && location.hash.match(/^#(\d{6})$/)?.[1];
-  if (code) history.replaceState(null, "", location.pathname + location.search);
-  if (!code) return TV && !Store.player ? openScreen() : openHome();
-  if (Store.player) return openPain({ view: view(), code });
-  go.home = () => { go.home = openHome; openPain({ view: view(), code }); };       // сначала знакомство, потом занятие
-  openWelcome();
+  if (code) { history.replaceState(null, "", location.pathname + location.search); Pair.connect({ code }); }
+  if (HANDHELD) return Store.player ? go.home() : code || EMBEDDED ? go.welcome() : openMeet();
+  if (!Store.player && (TV || knowsPhone())) return openScreen();
+  waitPhone(); go.home();
 }
 addEventListener("hashchange", () => { if (/^#\d{6}$/.test(location.hash) && !Workout.active && !Remote.active) start(); });
 
 translatePage();
 Store.load();
+if (HANDHELD) Pair.start();
 start();
 requestAnimationFrame(frame);
 window.movemoStarted?.();

@@ -429,7 +429,7 @@ export const EN = {
 
   // ---------- телефон и большой экран ----------
   "Наведи камеру телефона": "Point your phone camera here",
-  "На телефоне откроется меню: выбери занятие там, а игра появится здесь.": "A menu opens on the phone: choose the session there and the game appears here.",
+  
   "Потом поставь телефон в полуметре от себя, чтобы он видел ладонь.": "Then place the phone half a metre away so that it sees your palm.",
   "Потом поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.": "Then place the phone two or three steps away so that it sees all of you.",
   "Не читается? Открой на телефоне ": "Can't scan it? On the phone, open ",
@@ -504,4 +504,21 @@ export const EN = {
   // большой экран, которым управляет телефон
   "Код не получился": "Could not get a code", "Для связи с телефоном нужен интернет. Проверь его и попробуй ещё раз.": "The phone connection needs internet. Check it and try again.",
   "Результат сохранился на телефоне. Ответь там, болит ли сильнее, чем до занятия.": "The result is saved on your phone. Answer there if it hurts more than before the session.", "К коду для телефона": "Back to the phone code",
+  // телефон и экран помнят друг друга
+  "Телефон подключён": "Phone connected", "Закончи знакомство на нём, и здесь появится твоё меню.": "Finish the setup on it and your menu will appear here.",
+  "Телефон включает камеру": "Your phone is starting the camera", "Поставь его так, чтобы он тебя видел. Занятие появится здесь само.": "Place it so it can see you. The session will appear here by itself.",
+  "Посмотри на телефон": "Look at your phone", "Ответь там, болит ли сейчас. Потом телефон включит камеру, а занятие появится здесь.": "Answer there if anything hurts now. Then the phone starts its camera and the session appears here.",
+  "Телефон: {0}": "Phone: {0}", "Дневник и программа лежат на телефоне. Режим и язык меняют там же.": "Your diary and program are kept on the phone. Change the mode and language there too.",
+  "Отключить телефон": "Disconnect the phone", "Отключаю телефон": "Disconnecting the phone", "Звук": "Sound", "В меню": "To the menu",
+  "Телефон уснул. Разблокируй его, чтобы сохранить выбор или начать": "Your phone is asleep. Unlock it to save your choice or start",
+  "Телефон, который здесь уже подключали, найдёт экран сам: открой на нём Movemo.": "A phone that was connected here before finds this screen by itself: open Movemo on it.",
+  "После этого здесь появится твоё меню. Выбирать можно и тут, и на телефоне.": "Your menu will then appear here. You can choose both here and on the phone.",
+  "Сегодня отдых. Серия не сгорит.": "Today is a rest day. Your streak is safe.", "{0}, всё сохраняется на телефоне": "{0}, everything is saved on your phone",
+  "Все занятия и ответы про боль есть только на телефоне.": "All sessions and pain answers are only on your phone.",
+  "Подключи большой экран": "Connect a big screen", "Открой ": "Open ", " на телевизоре или ноутбуке и отсканируй код. Дальше телефон будет находить экран сам.": " on a TV or laptop and scan the code. After that your phone finds the screen by itself.",
+  "Сканировать QR": "Scan the QR code", "Пока без экрана": "No screen for now", "Экран не найден. Сканировать QR": "Screen not found. Scan QR",
+  "На экране занимается другой человек": "Someone else is exercising there", "Отключён от экрана. Вернуть": "Disconnected from the screen. Reconnect", "Большой экран": "Big screen",
+  "На экране то же меню, что здесь. Выбирать можно и пультом, и с телефона, а сохраняется всё на телефоне.": "The screen shows the same menu as here. Choose with the remote or on the phone. Everything is saved on the phone.",
+  "Экран показывает твоё имя, программу и дни занятий. Ответов про боль на нём нет.": "The screen shows your name, program and training days. It never shows your pain answers.",
+  "Подключить другой экран": "Connect another screen", "Отключить этот экран": "Disconnect this screen",
 };

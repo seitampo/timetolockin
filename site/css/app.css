@@ -29,7 +29,7 @@ button:hover { filter: brightness(.95); } .primary:active, .line:active { filter
 
 /* Верхнее меню */
 #top { position: absolute; z-index: 5; left: var(--page); right: 2.5rem; top: 1.75rem; display: flex; align-items: center; gap: .4rem; pointer-events: none; } #top > * { pointer-events: auto; } #top:empty { display: none; }
-.brand { display: flex; align-items: center; gap: .45rem; padding: 0; font: var(--face) 1.95rem/1 var(--head); color: var(--ink); } .brand i { width: 1.55rem; height: 1.25rem; background: linear-gradient(90deg, currentColor 0 40%, transparent 40% 60%, currentColor 60%); transform: skewX(-24deg); } #top .brand { margin-right: auto; min-height: 44px; }
+.brand { display: flex; align-items: center; padding: 0; font: var(--face) 1.95rem/1 var(--head); color: var(--ink); } .brand i { margin-left: .45rem; width: 1.55rem; height: 1.25rem; background: linear-gradient(90deg, currentColor 0 40%, transparent 40% 60%, currentColor 60%); transform: skewX(-24deg); } #top .brand { margin-right: auto; min-height: 44px; }
 #top nav { display: flex; order: 2; background: var(--ink); color: #d7daf2; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); } #top nav button { display: flex; align-items: center; gap: .55rem; height: 3.4rem; padding: 0 1.25rem; font-weight: 600; font-size: 1.12rem; } #top [aria-current] { background: var(--lime); color: var(--ink); }
 .gear { order: 3; width: 3.4rem; height: 3.4rem; display: grid; place-items: center; padding: 0; background: var(--ink); color: #fff; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
 
@@ -52,7 +52,7 @@ button:hover { filter: brightness(.95); } .primary:active, .line:active { filter
 .side { position: relative; width: 37.5rem; min-height: 100vh; padding: 2.1rem 6rem 2.1rem var(--page); background: var(--cream); clip-path: polygon(0 0, 100% 0, calc(100% - 4.4rem) 100%, 0 100%); display: flex; flex-direction: column; gap: .55rem; }
 [data-screen="home"] .side { justify-content: center; padding-top: 6rem; } [data-screen="home"] .side > .label:not(:first-of-type) { margin-top: .7rem; } [data-screen="home"] .side .primary { margin-top: 1.8rem; } [data-screen="home"] .side .line { margin-top: .3rem; }
 .area { display: grid; grid-template-columns: 3.4rem 1fr 3.4rem; align-items: center; text-align: center; margin: 0 -.6rem 1.4rem; } .area h1 { font-size: 5rem; } .area p { font-size: 1.35rem; margin-top: .7rem; } .area button { height: 4.5rem; padding: 0; display: grid; place-items: center; } .area .icon { width: 2.5rem; height: 2.5rem; } .note { margin-bottom: .8rem; }
-[data-screen="connect"] .side { gap: .9rem; } [data-screen="connect"] h1 { font-size: 3.5rem; margin-top: .6rem; } .code { display: grid; gap: .8rem; justify-items: start; } .code .qr { width: min(20.5rem, 42vh); height: auto; image-rendering: pixelated; } .digits { font: var(--face) 3.5rem/1 var(--head); letter-spacing: .05em; }
+[data-screen="connect"] .side { gap: .9rem; } [data-screen="connect"] h1 { font-size: 3.5rem; margin-top: .6rem; } .code { display: grid; gap: .8rem; justify-items: start; } .code .qr { width: min(20.5rem, 40vh); height: auto; image-rendering: pixelated; } .digits { font: var(--face) 3.5rem/1 var(--head); letter-spacing: .05em; }
 [data-screen="welcome"] .side { gap: .7rem; } [data-screen="welcome"] h1 { font-size: 3.1rem; margin-top: 1rem; }
 .form { display: grid; gap: .5rem; width: 100%; max-width: 30rem; } .form label, .legend0 { font-weight: 600; } .form input, .typing input { width: 100%; min-height: 3.5rem; padding: .4rem 1rem; border: .16rem solid var(--ink); border-radius: 0; background: #fff; font-size: max(16px, 1.25rem); } .form .primary { margin-top: .6rem; } .error { color: var(--red); font-weight: 600; } .error:empty { display: none; }
 
@@ -229,3 +229,10 @@ table { border-collapse: collapse; width: 100%; font-size: 1rem; } th, td { text
 }
 @media (min-width: 701px) and (max-height: 500px) { .turn { bottom: 10.6rem; } .pick { min-height: 12.4rem; padding: 2.6rem var(--page) .5rem; gap: .2rem 1.6rem; } [data-screen="sides"] .pick h1 { font-size: 1.7rem; margin-bottom: .3rem; } }
 @media print { html { font-size: 11px; } body { background: #fff; padding: 0 !important; } #top, .noPrint, .link, summary, .tip { display: none !important; } .printOnly { display: block; } .sheet { padding: 0 !important; } figure, .calendar, .finding { break-inside: avoid; } * { print-color-adjust: exact; } }
+
+/* ---------- Телефон и большой экран вместе ---------- */
+.linked { font-weight: 700 !important; } .linked .icon { width: 1.7rem; height: 1.7rem; padding: .3rem; background: var(--lime); }
+.side.tell h1 { margin-top: auto; } .side.tell .lead { margin-bottom: auto; } .side.meet .extra { display: flex; justify-content: center; }
+.whose .icon, .sleepy .icon { margin-right: .7rem; } .whose { display: flex; align-items: center; margin: .9rem 0 0; color: var(--mute); }
+.sleepy { position: fixed; z-index: 20; left: 50%; bottom: 1.6rem; transform: translateX(-50%); display: flex; align-items: center; padding: .9rem 1.6rem; background: var(--ink); color: #fff; font-size: 1.2rem; font-weight: 600; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+@media (max-width: 700px) { [data-screen="connect"] .side.meet { margin-top: .6rem; } [data-screen="connect"] .meet h1 { font-size: 2.5rem; margin: 0; } }

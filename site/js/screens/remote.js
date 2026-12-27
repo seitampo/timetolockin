@@ -7,6 +7,7 @@ import { AREAS, EXERCISES, sideName } from "../exercises.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedArea } from "../storage.js";
 import { Outfit } from "../../new/wear.js";
 import { packCommand, packJob, readNews } from "../remote.js";
+import { Pair } from "../pair.js";
 import { Shooter } from "../shooter.js";
 import { $, el, go, page, panel, show } from "../dom.js";
 import { Camera, drawChecks, restPage, setText, showPause } from "../workout.js";
@@ -14,7 +15,7 @@ import { openResult } from "./session.js";
 
 export const Remote = { active: null };            // { shooter, job, pain, started, news, clock, resting }
 
-export async function openRemote({ code, view, pain, only = null }) {
+export async function openRemote({ view, pain, only = null }) {
   const player = Store.player, area = only ? EXERCISES[only].area : player.area, items = todayPlan(player, pain, area).filter((i) => !only || i.exercise === only);
   Outfit.player = player;
   const bar = el("i"), kind = BODIES[EXERCISES[AREAS[area].order[0]].body].kind, job = packJob({ view, items, look: Outfit.now, level: levelOf(totalPoints(player)).level });
@@ -22,7 +23,7 @@ export async function openRemote({ code, view, pain, only = null }) {
   const shooter = remote.shooter = new Shooter(Camera, $("preview"), { onchange: draw, onnews: hear, onfail: failed });
   shooter.extra = { job };
   page(t`Включаю камеру`, { back: leave }, panel(el("p", { class: "lead" }, t`Разреши доступ, если браузер спросит.`), el("div", { class: "loading" }, bar), el("p", { class: "small" }, t`В первый раз скачивается модель, которая находит ${kind === "hand" ? t`пальцы` : t`тело`} на картинке, около 23 МБ. Видео не записывается.`)));
-  try { await shooter.start(code, kind, (share) => { bar.style.width = `${share * 100}%`; }); } catch (error) { if (Remote.active === remote) failed(error); return; }
+  try { await shooter.start(Pair, kind, (share) => { bar.style.width = `${share * 100}%`; }); } catch (error) { if (Remote.active === remote) failed(error); return; }
   if (Remote.active !== remote) { shooter.stop(); return; }
   draw();
 }
