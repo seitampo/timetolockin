@@ -34,7 +34,7 @@ export async function openWardrobe(slotId = "top") {
 }
 
 // Герой у шкафа: фон одной картинкой, герой в наряде поверх. Вызывается на каждом кадре
-const SCENE = [2160, 1600], HERO = [340, 230, 780, 1340], BUSY = 1130;     // в точках снятого кадра: вся сцена, место героя, середина между героем и шкафом
+const SCENE = [2160, 1600], HERO = [240, 200, 810, 1380], LEFT = 205;     // в точках снятого кадра: вся сцена, место героя, левый край на узком экране
 export function wardrobeFrame(now) {
   if (!mirror?.canvas.isConnected) return;
   const { canvas, frames, dresser } = mirror, scale = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
@@ -42,7 +42,7 @@ export function wardrobeFrame(now) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext("2d"), [W, H] = SCENE, k = Math.max(w / W, h / H), [x, y, bw, bh] = HERO;
   const draw = (i, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(dresser.frame(`stand${String(i % STEPS).padStart(2, "0")}`, null, HERO), x, y, bw, bh); };
-  ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(Math.min(0, Math.max(w - W * k, w / 2 - BUSY * k)), (h - H * k) * 0.7); ctx.scale(k, k);
+  ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(-Math.min(LEFT * k, W * k - w), (h - H * k) * 0.7); ctx.scale(k, k);
   ctx.drawImage(frames.images.closet[0], 0, 0, W, H);
   const step = STILL ? 0 : (now / 1000) * 3; draw(Math.floor(step), 1); if (step % 1 > 0.02) draw(Math.floor(step) + 1, step % 1);
   ctx.restore();
