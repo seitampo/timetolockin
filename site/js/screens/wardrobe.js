@@ -4,8 +4,8 @@ import { Store } from "../storage.js";
 import { daysUntil, nextPrize } from "../wardrobe.js";
 import { wardrobe, button, choice, el, heading, icon, plural, show } from "../dom.js";
 
-const STEPS = 6, STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let parts = null, mirror = null;                          // parts: вещи и картинки, качаем при первом открытии. mirror: { canvas, frames, dresser }
+const STEPS = 6, LAP = 2, STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let parts = null, mirror = null;                          // parts: вещи и картинки, качаем при первом открытии. mirror: { canvas, frames }
 const load = () => { parts ??= Promise.all([import("../../new/wear.js"), import("../../new/frames.js")]).then(([wear, frames]) => ({ ...wear, ...frames })).catch((error) => { parts = null; throw error; }); return parts; };
 
 const image = (item) => el("img", { src: new URL(`../../new/img/wear/icon-${item}.webp`, import.meta.url).href, alt: "", width: 240, height: 240 });
@@ -18,8 +18,7 @@ export async function openWardrobe(slotId = "top") {
   let kit; try { kit = await load(); } catch { side.lastChild.textContent = t`Вещи не загрузились, проверь интернет`; return; }
   if (!canvas.isConnected) return;                        // пока качалось, ушли на другой экран
   const { SLOTS, Outfit, Dresser, Frames } = kit;
-  const dresser = mirror?.dresser ?? new Dresser("closet");
-  Outfit.open = (item) => !daysUntil(player, item); mirror = { canvas, dresser, frames: mirror?.frames ?? new Frames({ closet: 1 }, dresser) };
+  Outfit.open = (item) => !daysUntil(player, item); mirror = { canvas, frames: mirror?.frames ?? new Frames({ closet: 1 }, new Dresser("closet"), [], { stand: STEPS }) };
 
   const place = el("div", { class: "wear" }), tabs = choice(t`Что надеть`, SLOTS.map(({ id, name }) => [id, translate(name)]), slotId, (id) => draw(id));
   tabs.classList.add("tabs");
@@ -34,17 +33,16 @@ export async function openWardrobe(slotId = "top") {
 }
 
 // Герой у шкафа: фон одной картинкой, герой в наряде поверх. Вызывается на каждом кадре
-const SCENE = [2160, 1600], HERO = [240, 200, 810, 1380], LEFT = 205;     // в точках снятого кадра: вся сцена, место героя, левый край на узком экране
+const SCENE = [2160, 1600], LEFT = 205;                   // в точках снятого кадра: вся сцена, левый край на узком экране
 export function wardrobeFrame(now) {
   if (!mirror?.canvas.isConnected) return;
-  const { canvas, frames, dresser } = mirror, scale = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
-  if (!frames.ready) { frames.load(); return; }
+  const { canvas, frames } = mirror, scale = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
+  frames.load(); if (!frames.ready) return;              // переодевается в фоне, а пока стоит в прежнем
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const ctx = canvas.getContext("2d"), [W, H] = SCENE, k = Math.max(w / W, h / H), [x, y, bw, bh] = HERO;
-  const draw = (i, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(dresser.frame(`stand${String(i % STEPS).padStart(2, "0")}`, null, HERO), x, y, bw, bh); };
-  ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(-Math.min(LEFT * k, W * k - w), (h - H * k) * 0.7); ctx.scale(k, k);
+  const ctx = canvas.getContext("2d"), [W, H] = SCENE, k = Math.max(w / W, h / H);
+  ctx.save(); ctx.imageSmoothingQuality = "medium"; ctx.translate(-Math.min(LEFT * k, W * k - w), (h - H * k) * 0.7); ctx.scale(k, k);
   ctx.drawImage(frames.images.closet[0], 0, 0, W, H);
-  const step = STILL ? 0 : (now / 1000) * 3; draw(Math.floor(step), 1); if (step % 1 > 0.02) draw(Math.floor(step) + 1, step % 1);
+  ctx.scale(2, 2); frames.round(ctx, "stand", STILL ? 0 : ((now / 1000 / LAP) % 1) * STEPS);
   ctx.restore();
 }
 

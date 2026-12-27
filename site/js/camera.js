@@ -20,7 +20,7 @@ async function readFile(name, onbytes) {
 }
 
 export class BodyCamera {
-  constructor(video) { this.video = video; this.models = {}; this.kind = "pose"; this.points = null; this.lastRun = 0; this.lastFrame = -1; }
+  constructor(video) { this.video = video; this.models = {}; this.kind = "pose"; this.points = null; this.lastRun = 0; this.lastFrame = -1; this.sent = 0; this.fresh = false; this.busy = false; }
   get time() { return this.lastRun; }                              // когда снят последний кадр, мс
   get width() { return this.video.videoWidth; }
   get height() { return this.video.videoHeight; }
@@ -54,7 +54,8 @@ export class BodyCamera {
     };
     const create = (delegate) => (kind === "hand" ? HandLandmarker : PoseLandmarker).createFromOptions(this.files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", [kind === "hand" ? "numHands" : "numPoses"]: 1 });
 
-    // Пробуем видеокарту. Если её нет или она медленная, сравниваем с процессором и берём более быстрый вариант.
+    if (await this._inWorker(kind, model)) return "worker";
+    // Без отдельного потока модель работает прямо здесь. Пробуем видеокарту. Если её нет или она медленная, сравниваем с процессором и берём более быстрый вариант.
     let gpu = null, gpuTime = Infinity;
     try { gpu = await create("GPU"); gpuTime = this._measure(gpu); } catch { gpu = null; gpuTime = Infinity; }
     if (gpuTime <= 45) return gpu;
@@ -62,6 +63,35 @@ export class BodyCamera {
     const [best, unused] = cpuTime < gpuTime ? [cpu, gpu] : [gpu, cpu];
     if (unused) unused.close();
     return best;
+  }
+
+  // Отдельный поток, чтобы игра не ждала модель. false, если браузер так не умеет
+  async _inWorker(kind, model) {
+    if (this.direct || window.PoseAssets || !window.Worker || !window.createImageBitmap || !window.OffscreenCanvas) return false;
+    try {
+      const image = await createImageBitmap(this.video);
+      // Поток из blob наследует запреты страницы (Content-Security-Policy): без этого MediaPipe смог бы отправлять свою статистику наружу
+      this.worker ??= new Worker(URL.createObjectURL(new Blob([`importScripts("${new URL("./vision-worker.js", import.meta.url)}")`], { type: "text/javascript" })));
+      await new Promise((done, fail) => {
+        this.worker.onerror = (e) => fail(e); this.worker.onmessage = ({ data }) => { if (data.type === "loaded") done(); else if (data.type === "failed") fail(new Error(data.text)); else this._answer(data); };
+        this.worker.postMessage({ type: "load", kind, files: this.files, model: model.buffer, image }, [image]);          // model копируется: он ещё нужен, если поток не справится
+      });
+      this.worker.onmessage = ({ data }) => this._answer(data); this.worker.onerror = () => this._answer({ type: "failed" });
+      return true;
+    } catch { this.worker?.terminate(); this.worker = null; this.direct = true; return false; }
+  }
+
+  // Поток нашёл точки. Если он сломался посреди занятия, модель переезжает на главный поток
+  _answer({ type, kind, time, points, world }) {
+    this.busy = false;
+    if (type === "failed") { this.worker?.terminate(); this.worker = null; this.direct = true; this.models = {}; this.use(this.kind).catch(() => {}); return; }
+    if (type !== "points" || kind !== this.kind || !this.stream) return;
+    this.lastRun = time; this._keep(points, world); this.fresh = true;
+  }
+
+  _keep(points, world) {
+    this.points = points; this.world = world;
+    if (this.kind === "hand" && this.points) this.points = this.points.map((p) => ({ ...p, visibility: 1 }));       // у кисти модель не говорит, насколько уверена в точке
   }
 
   // Сколько миллисекунд занимает один кадр. Первые кадры медленные (разогрев), поэтому берём последний.
@@ -74,11 +104,17 @@ export class BodyCamera {
   // Прогоняет новый кадр через модель, но не чаще maxFps раз в секунду. true, если появились новые точки.
   detect(now, maxFps = 25) {
     if (!this.landmarker || !this.stream || this.video.readyState < 2) return false;
-    if (now - this.lastRun < 1000 / maxFps || this.video.currentTime === this.lastFrame) return false;
-    this.lastRun = now; this.lastFrame = this.video.currentTime;
+    const { fresh } = this; this.fresh = false;                        // точки, которые поток прислал с прошлого раза
+    if (this.busy || now - this.sent < 1000 / maxFps || this.video.currentTime === this.lastFrame) return fresh;
+    this.sent = now; this.lastFrame = this.video.currentTime;
+    if (this.landmarker === "worker") {
+      const { kind } = this; this.busy = true;
+      createImageBitmap(this.video).then((image) => this.worker.postMessage({ type: "frame", kind, time: now, image }, [image])).catch(() => { this.busy = false; });
+      return fresh;
+    }
+    this.lastRun = now;
     const found = this.landmarker.detectForVideo(this.video, performance.now());
-    this.points = found.landmarks[0] || null; this.world = found.worldLandmarks[0] || null;
-    if (this.kind === "hand" && this.points) this.points = this.points.map((p) => ({ ...p, visibility: 1 }));       // у кисти модель не говорит, насколько уверена в точке
+    this._keep(found.landmarks[0] || null, found.worldLandmarks[0] || null);
     return true;
   }
 

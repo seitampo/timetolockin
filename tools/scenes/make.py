@@ -1,9 +1,9 @@
-# Снятые кадры -> картинки игры. Нужны pillow и ffmpeg. python make.py fishing|museum|closet папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear,clip]
+# Снятые кадры -> картинки игры. Нужен pillow. python make.py fishing|museum|closet папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear]. Потом trim.py, а ролики музея делает clip60.py
 # Каждая картинка в двух размерах: img/ для ноутбука и телевизора (кадр 2560) и img/s/ для телефона (кадр 1600).
-import sys,os,re,json,glob,math,subprocess
+import sys,os,re,json,glob,math
 from multiprocessing import Pool
 from PIL import Image,ImageFilter,ImageChops,ImageEnhance
-GAME,SRC,SITE=sys.argv[1],sys.argv[2].rstrip('/')+'/',sys.argv[3].rstrip('/')+'/';WHAT=(sys.argv[4] if len(sys.argv)>4 else 'bg,crop,alpha,wear,clip').split(',')
+GAME,SRC,SITE=sys.argv[1],sys.argv[2].rstrip('/')+'/',sys.argv[3].rstrip('/')+'/';WHAT=(sys.argv[4] if len(sys.argv)>4 else 'bg,crop,alpha,wear').split(',')
 R,H,S=*((2160,1600) if GAME=="closet" else (2560,1440)),.625;IMG=SITE+'img/'
 BOX=dict(hero=(.18,.645,.41,1),joy=(.18,.515,.41,1),foam=(.60,.86,.29,.765),door=(.515,.74,.405,.955),low=(.12,.46,.10,.74),head=(.78,1,.70,1))      # слева, справа, снизу, сверху
 CROP=dict(fishing=dict(idle='hero',pull='hero',hold='hero',whip='hero',err='hero',joy='joy',door='door'),museum=dict(low='low',idle='low',err='low'),closet={})[GAME]
@@ -54,16 +54,6 @@ def wear(n):
         for k,im,x,y,*_ in B:I.paste(im,(x,y))
         save(I,f'wear/{GAME}-{n}-{t}',86)
     return n,dict(sheets=q+1,**{k:[x,y,im.width,im.height,dx,dy,t] for k,im,x,y,dx,dy,t in sorted(A,key=lambda a:a[0])})
-def clip(name):
-    fs=sorted(glob.glob(f'{SRC}{name}[0-9][0-9].webp'));tag='-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv'.split();os.makedirs(IMG+'s',exist_ok=True);P=[]
-    for d,w,h,c4,c9 in((IMG,R,H,18,27),(IMG+'s/',1600,900,19,28)):
-        for c,e in((f'-c:v libx264 -crf {c4} -preset slow -g 12 -movflags +faststart','.mp4'),(f'-c:v libvpx-vp9 -crf {c9} -b:v 0 -g 24 -row-mt 1 -cpu-used 4','.webm')):
-            P.append(subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{R}x{H}','-r','24','-i','-','-vf',f'scale={w}:{h}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p',*tag,*c.split(),d+name+e],stdin=subprocess.PIPE))
-    with Pool(3) as pool:
-        for b in pool.imap(frame,fs,2):
-            for p in P:p.stdin.write(b)
-    for p in P:p.stdin.close();assert p.wait()==0
-def frame(f):return grade(Image.open(f).convert('RGB')).tobytes()
 def beam(f):      # только прибавка света: кадр с лучом минус тот же зал без луча
     n=os.path.basename(f)[:-5];i=Image.open(f).convert('RGB').resize((1280,720),Image.LANCZOS);z=plain().resize((1280,720),Image.LANCZOS);save(ImageChops.subtract(i,z).filter(ImageFilter.GaussianBlur(1)).point(lambda v:max(0,v-4)),n,82)
 def files(kinds):return [(f,m[1],m[2]) for f in sorted(glob.glob(SRC+'*.webp')) if (m:=re.match(r'([a-z]+)(\d\d)\.webp$',os.path.basename(f))) and m[1] in kinds]
@@ -83,5 +73,3 @@ if __name__=='__main__':
             T={n:[(round(.5+(d[k][0]-.5)/1.047,4),round(.4022+(d[k][1]-.4022)/1.047,4)) for k in sorted(d)] for n,d in t.items()} or json.loads(old)
             B={k:[round(v*1280/R,3) for v in(x0,y0,x1-x0,y1-y0)] for k,(x0,y0,x1,y1) in((k,rect(b)) for k,b in BOX.items())}
             open(js,'w').write('// Посчитано в Blender вместе с кадрами.\n// BOX: где на сцене 1280 на 720 лежат вырезанные куски (слева, сверху, ширина, высота)\nexport const BOX = '+json.dumps(B)+';\n// TIPS: где кончик удочки на каждом кадре (доли ширины и высоты), от него рисуем леску\nexport const TIPS = '+json.dumps(T)+';\n')
-    if 'clip' in WHAT and GAME=='museum':
-        for n in('run','final'):clip(n)

@@ -6,52 +6,113 @@ const SMALL = matchMedia("(pointer: coarse)").matches || Math.max(screen.width, 
 export const SCALE = SMALL ? 0.625 : 1;                                 // во сколько раз картинки меньше снятых
 export const file = (name) => new URL(`img/${SMALL ? "s/" : ""}${name}`, import.meta.url).href;
 
+// Скачиваем один раз и держим сжатым: это несколько мегабайт. Распакованная игра занимает сотни, поэтому распаковываем только ту, в которую играют
+const blobs = new Map();
+export function download(name) {
+  if (!blobs.has(name)) blobs.set(name, fetch(file(name)).then((answer) => { if (!answer.ok) throw new Error(`${name}: ${answer.status}`); return answer.blob(); }).catch((error) => { blobs.delete(name); throw error; }));
+  return blobs.get(name);
+}
+// Картинку распаковываем заранее и в фоне. Обычную браузер распаковывает в тот миг, когда она впервые нужна, и игра спотыкается
+export const picture = async (name) => createImageBitmap(await download(name));
+export const number = (i) => String(i).padStart(2, "0");
+
+const wipe = (worn) => { for (const [canvas] of worn?.values() ?? []) canvas.width = canvas.height = 0; };     // холст без размера не занимает памяти
+
 export class Frames {
-  constructor(sets, dresser = null, dressed = []) { this.dresser = dresser; this.dressed = new Set(dressed); this.sets = sets; this.images = {}; this.ready = false; }     // sets: { low: 24 } это low00 ... low23, dressed: наборы, где на героя надо надеть вещи
+  // sets: { low: 24 } это low00 ... low23. dressed: наборы, где на героя надо надеть вещи. clips: { run: 48 } герой для роликов, только слоями
+  constructor(sets, dresser = null, dressed = [], clips = {}) { this.dresser = dresser; this.dressed = new Set(dressed); this.sets = sets; this.clips = clips; this.images = {}; this.ready = false; }
+  // Только скачать, чтобы потом игра началась быстро
+  fetch() { return Promise.all([...Object.entries(this.sets).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => download(`${name}${number(i)}.webp`))), this.dresser?.fetch()]).catch(() => {}); }
+  // Началась другая игра: отдаём память
+  free() {
+    this.wanted = false; if (this.busy || !this.ready) return;
+    for (const images of Object.values(this.images)) for (const image of images) image.close();
+    wipe(this.worn); this.images = {}; this.worn = this.loading = null; this.ready = false;
+  }
+  // Распаковать всё для игры. Если герой переоделся, собирает его заново, а до конца сборки остаётся прежний
   load() {
-    this.loading ??= Promise.all(Object.entries(this.sets).flatMap(([name, count]) => {
-      this.images[name] = [];
-      return Array.from({ length: count }, async (_, i) => { const image = new Image(); image.src = file(`${name}${String(i).padStart(2, "0")}.webp`); await image.decode(); this.images[name][i] = image; });
-    })).then(() => this.dresser?.load()).then(() => { this.ready = true; }, () => { this.loading = null; });          // не скачалось: следующий кадр попробует ещё раз
+    this.wanted = true; if (this.busy || (this.ready && !this.stale)) return this.loading;
+    this.busy = true; this.look = this.dresser?.look;
+    const plain = Object.entries(this.sets).filter(([name]) => !this.dressed.has(name) && !this.images[name]);
+    this.loading = Promise.all([this.dress(), ...plain.map(async ([name, count]) => { this.images[name] = await Promise.all(Array.from({ length: count }, (_, i) => picture(`${name}${number(i)}.webp`))); })])
+      .then(() => { this.ready = true; }, () => {})                       // не скачалось: следующий кадр попробует ещё раз
+      .then(() => { this.busy = false; if (!this.wanted) this.free(); });
     return this.loading;
   }
-  image(name, i) { const image = this.images[name][i]; return this.dressed.has(name) ? this.dresser.frame(name + String(i).padStart(2, "0"), image) : image; }
+  async dress() {
+    if (!this.dresser) return;
+    const before = this.worn;
+    this.worn = await this.dresser.bake(Object.fromEntries([...this.dressed].map((name) => [name, this.sets[name]])), this.clips); wipe(before);
+  }
+  get stale() { return this.look !== this.dresser?.look; }                // герой ещё в старом наряде
+  // Что рисовать: картинка и какой её кусок
+  part(name, i) { if (this.dressed.has(name)) return this.worn.get(name + number(i)); const image = this.images[name][i]; return [image, 0, 0, image.width, image.height, 0, 0, 1, 1]; }
+  // Один кадр в рамку. От кадра с героем храним только ту часть, что отличается от фона, последние четыре числа говорят, где она в рамке (в долях)
+  put(ctx, name, i, x, y, w, h) { const [image, sx, sy, sw, sh, left, top, wide, high] = this.part(name, i); ctx.drawImage(image, sx, sy, sw, sh, x + left * w, y + top * h, wide * w, high * h); }
   // position дробный. smooth смешивает соседние кадры: годится там, где они почти одинаковы, иначе картинка двоится
   draw(ctx, name, position, [x, y, w, h] = [0, 0, W, H], { loop = false, smooth = false, alpha = 1 } = {}) {
-    const n = this.images[name].length, p = loop ? ((position % n) + n) % n : Math.max(0, Math.min(n - 1, position)), i = Math.floor(p), part = p - i, was = ctx.globalAlpha;
-    ctx.globalAlpha = was * alpha; ctx.drawImage(this.image(name, smooth ? i : Math.round(p) % n), x, y, w, h);
-    if (smooth && part > 0.02) { ctx.globalAlpha = was * alpha * part; ctx.drawImage(this.image(name, (i + 1) % n), x, y, w, h); }
+    const n = this.sets[name], p = loop ? ((position % n) + n) % n : Math.max(0, Math.min(n - 1, position)), i = Math.floor(p), part = p - i, was = ctx.globalAlpha;
+    ctx.globalAlpha = was * alpha; this.put(ctx, name, smooth ? i : Math.round(p) % n, x, y, w, h);
+    if (smooth && part > 0.02) { ctx.globalAlpha = was * alpha * part; this.put(ctx, name, (i + 1) % n, x, y, w, h); }
     ctx.globalAlpha = was;
   }
+  // Поворот вокруг точки pivot. angles: куда смотрит каждый кадр. Соседние кадры доворачиваем друг к другу, и поворот идёт без ступенек
+  swing(ctx, name, position, [x, y, w, h], pivot, angles, { alpha = 1, add = false } = {}) {
+    const p = Math.max(0, Math.min(angles.length - 1, position)), i = Math.min(angles.length - 2, Math.floor(p)), part = p - i, angle = angles[i] + (angles[i + 1] - angles[i]) * part;
+    for (const [j, share] of [[i, add ? 1 - part : 1], [i + 1, part]]) {
+      if (share < 0.01) continue;
+      ctx.save(); ctx.globalAlpha *= alpha * share; ctx.translate(...pivot); ctx.rotate(angle - angles[j]); ctx.translate(-pivot[0], -pivot[1]); this.put(ctx, name, j, x, y, w, h); ctx.restore();
+    }
+  }
+  // Герой поверх ролика. path: для каждого кадра ролика номер снятой позы и на сколько её сдвинуть. Ролик идёт в 60 кадров, позы сняты в 24
+  over(ctx, name, path, frame) { const [pose, dx, dy] = path[Math.max(0, Math.min(path.length - 1, frame))]; this.cut(ctx, name, pose, dx, dy); }
+  // Герой без фона, позы по кругу. Между соседними разница в пару точек, поэтому плавный переход не двоится
+  round(ctx, name, position) {
+    const n = this.clips[name], i = Math.floor(position), part = position - i, was = ctx.globalAlpha; this.cut(ctx, name, i % n);
+    if (part > 0.02) { ctx.globalAlpha = was * part; this.cut(ctx, name, (i + 1) % n); ctx.globalAlpha = was; }
+  }
+  cut(ctx, name, pose, dx = 0, dy = 0) { const [image, sx, sy, sw, sh, x, y] = this.worn.get(name + number(pose)); ctx.drawImage(image, sx, sy, sw, sh, x + dx, y + dy, sw / (2 * SCALE), sh / (2 * SCALE)); }
 }
 
+let plate = null;                                                        // кадр ролика. Одновременно идёт один ролик, холст на всех общий
 // Сцена, где едет вся картинка, лежит роликом: так она и чёткая, и лёгкая. Ролик рисуем на том же canvas
 export class Clip {
-  constructor(name) { this.name = name; }
+  constructor(name, rate = 60) { this.name = name; this.rate = rate; }
+  get file() { return `${this.name}.${document.createElement("video").canPlayType('video/mp4; codecs="avc1.640033"') ? "mp4" : "webm"}`; }
+  fetch() { return download(this.file).catch(() => {}); }
+  free() { if (!this.video) return; this.stop(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute("src"); this.video.load(); this.video = this.loading = null; }
   load() {
     this.loading ??= (async () => {
-      const video = document.createElement("video"), type = video.canPlayType('video/mp4; codecs="avc1.640028"') ? "mp4" : "webm";
+      const video = document.createElement("video");
       video.muted = video.playsInline = true; video.preload = "auto";
-      const answer = await fetch(file(`${this.name}.${type}`)); if (!answer.ok) throw new Error(answer.status);
-      video.src = URL.createObjectURL(await answer.blob()); video.load(); this.video = video;
-      const seen = (_, about) => { this.shown = about.mediaTime; video.requestVideoFrameCallback(seen); }; video.requestVideoFrameCallback?.(seen);
+      video.src = URL.createObjectURL(await download(this.file)); video.load(); this.video = video;
+      const seen = (_, about) => { this.keep(about.mediaTime); video.requestVideoFrameCallback(seen); }; video.requestVideoFrameCallback?.(seen);
     })().catch(() => { this.loading = null; });
     return this.loading;
   }
+  // Кадр ролика вместе с его номером: герой рисуется по этому номеру и не расходится с залом ни на кадр
+  keep(time) {
+    const { video } = this; plate ??= document.createElement("canvas"); if (plate.width !== video.videoWidth) { plate.width = video.videoWidth; plate.height = video.videoHeight; }
+    plate.getContext("2d").drawImage(video, 0, 0); this.frame = Math.round(time * this.rate); this.shown = true;
+  }
   // false значит, что ролик не загрузился или браузер не дал его включить: игра идёт дальше без него
-  play() { if (!this.video) return false; this.stuck = false; this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
+  play() { if (!this.video) return false; this.stuck = this.shown = false; this.frame = 0; if (this.video.currentTime) this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
   stop() { this.video?.pause(); }
-  get frame() { return Math.max(0, Math.round((this.shown ?? this.video.currentTime - 0.02) * 24)); }        // какой кадр сейчас на экране, чтобы герой поверх ролика шёл в ногу
+  rewind() { if (this.video) this.video.currentTime = 0; }                // заранее, чтобы следующий пуск был сразу
   get over() { return this.stuck || this.video.ended; }
-  draw(ctx) { if (this.video.readyState >= 2) ctx.drawImage(this.video, 0, 0, W, H); }
+  draw(ctx) { if (!this.video.requestVideoFrameCallback && this.video.readyState >= 2) this.keep(this.video.currentTime); if (this.shown) ctx.drawImage(plate, 0, 0, W, H); return this.shown; }
 }
 
 // Картинка закрывает весь экран. Если экран узкий, края обрезаются, а место focus (доля ширины) остаётся видно.
 // side: сколько запасной картинки нарисовано слева и справа от сцены. На широком окне видно её, а верх и низ не срезаются
 export function cover(ctx, w, h, focus, side = 0) {
   const k = Math.max(w / (W + 2 * side), h / H), left = Math.min(side * k, Math.max(w - (W + side) * k, w / 2 - focus * W * k));
-  ctx.imageSmoothingQuality = "high"; ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
+  ctx.imageSmoothingQuality = k * ctx.getTransform().a < 1.4 * SCALE ? "medium" : "low";       // уменьшать надо аккуратно, а почти один к одному хватает простого и быстрого
+  ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
 }
+
+// Видеокарта не успевает: один раз снижаем чёткость холста, плавность важнее. 90 кадров подряд в среднем дольше 24 мс
+export const pace = { ratio: 2.5, sum: 0, count: 0, tick(dt) { this.sum += dt; if (++this.count < 90) return; if (this.sum / this.count > 0.024) this.ratio = 1.5; this.sum = this.count = 0; } };
 
 export const near = (value, goal, dt, speed) => value + (goal - value) * (1 - Math.exp(-dt * speed));
 

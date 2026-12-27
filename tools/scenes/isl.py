@@ -41,8 +41,12 @@ def hut(x,y,z,s):
     w=mat('hw','#fff3dd',.6);r=mat('hr','#ff6a4d',.4,coat=.3);d=mat('hd','#3b7fd9',.4,coat=.3);box((x,y,z+.7*s),(2.0*s,1.7*s,1.5*s),w,.08*s)
     o=mesh('roof',[(x-1.35*s,y-1.2*s,z+1.35*s),(x+1.35*s,y-1.2*s,z+1.35*s),(x+1.35*s,y+1.2*s,z+1.35*s),(x-1.35*s,y+1.2*s,z+1.35*s),(x-1.1*s,y,z+2.6*s),(x+1.1*s,y,z+2.6*s)],[(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4),(0,3,2,1)],r);bv=o.modifiers.new('b','BEVEL');bv.width=.12*s;bv.segments=3
     box((x-.45*s,y-.88*s,z+.5*s),(.5*s,.1*s,.95*s),d,.05*s);box((x+.45*s,y-.88*s,z+.8*s),(.5*s,.1*s,.5*s),mat('hy','#ffe07a',.4,emit=1.0),.05*s)
+def stone(c,s,m,seed):      # камень с гранями и мягкими рёбрами
+    o=rock(c,s,m,seed,.55,2)
+    for p in o.data.polygons:p.use_smooth=False
+    d=o.modifiers.new('d','DECIMATE');d.ratio=.28;b=o.modifiers.new('b','BEVEL');b.width=.16;b.segments=4;b.limit_method='ANGLE';b.angle_limit=.2;w=o.modifiers.new('w','WEIGHTED_NORMAL');return o
 def isl():
-    rk=zmat('rockR',['#d9704f','#f2966c','#e07a56','#f7ab7e','#e88860','#f9b88c'],0,9,True);gr=mat('grassR','#62cf45',.75,noise=.12,scale=.7);gr2=mat('grassR2','#7fdc4e',.75,noise=.12,scale=.7);sd=mat('sandR','#ffe2a6',.85,noise=.06,scale=1);fm=mat('foamR','#ffffff',.5,emit=.35)
+    sd=mat('sandR','#ffe2a6',.85,noise=.06,scale=1);fm=mat('foamR','#ffffff',.5,emit=.35)
     def sand(c,rx,ry,h,seed):
         N=96;v=[];f=[];g=[(1.0,-.6),(.97,.05),(.86,.55),(.6,.9),(.02,1.0)]
         for r,t in g:
@@ -51,17 +55,36 @@ def isl():
             for i in range(N):q=(i+1)%N;f.append((j*N+i,j*N+q,(j+1)*N+q,(j+1)*N+i))
         smooth(mesh('sand',v,f,sd));surfline(c,rx*1.0,ry*1.0,seed,fm)
     n0=set(bpy.context.scene.collection.objects)
-    sand((25,57,0),16.5,7.5,.9,1.0)
-    t1=mesa((27,61,.3),9.5,4.6,3.0,rk,gr,2.0);t2=mesa((31.5,63,2.6),6.4,3.8,4.6,rk,gr2,.6)
-    t3=mesa((17.2,58.5,.3),2.6,2.0,1.5,rk,gr2,3.1,.6)
-    lighthouse(27.6,61.6,t2-.25,.66)
-    b1=mat('bush','#37a845',.8,noise=.15,scale=1);b2=mat('bush2','#4fc04c',.8,noise=.15,scale=1)
-    hut(21.3,59.2,t1-.35,1.0);tree(24.6,60.2,t1-.25,.95,b1,b2);tree(33.6,61.6,t2-.2,1.35,b1,b2);tree(37,62,t2-.4,1.1,b2,b1)
-    for x,y,z,s in((19.2,57.8,t1-.3,.45),(23.1,58.0,t1-.3,.5),(29.9,60.2,t2-.25,.6),(31.0,60.0,t2-.3,.45)):ball((x,y,z+.2*s),s,b2);ball((x+.8*s,y,z),.75*s,b1)
-    palm(13.6,55.5,.7,1.15,3,-.32);palm(15.4,55.0,.7,.85,5,.30);palm(23.8,52.6,.7,.95,8,-.22)
-    for x,y,s in((19.0,52.6,.55),(20.0,52.2,.35),(30,51.6,.7)):rock((x,y,.5),(s*1.2,s,s*.8),rk,x,.25,3)
-    for o in bpy.context.scene.collection.objects:
-        if o not in n0:o.location.x-=3.2
+    # один остров целиком: мягкие зелёные холмы, у воды скалы и пляж. Высота в точке: самый высокий из холмов, стыки сглажены
+    CX_,CY_=20.2,58.0;H_=((0.9,1.6,5.7,4.2,7.2,2.3),(-6.0,-.3,5.6,3.4,3.7,2.3),(7.2,.5,4.6,3.2,4.5,2.3),(1.8,-2.7,5.0,2.2,2.1,2.0))       # центр, полуоси, высота, крутизна края
+    def up(x,y):
+        s=0
+        for cx,cy,rx,ry,h,p in H_:
+            dx,dy=(x-CX_-cx)/rx,(y-CY_-cy)/ry;a=math.atan2(dy,dx);r=math.hypot(dx,dy)/(1+.05*math.sin(3*a+h)+.03*math.sin(5*a+2*h));s+=max(0,h*(1-min(1,r)**p)**.62)**5
+        return s**.2+.10*noise.noise(V((x*.5,y*.5,3)))
+    def hills(m):
+        nx,ny=230,110;X0,X1,Y0,Y1=CX_-13,CX_+13,CY_-6.5,CY_+7;v=[];f=[]
+        for j in range(ny):
+            for i in range(nx):x=X0+(X1-X0)*i/(nx-1);y=Y0+(Y1-Y0)*j/(ny-1);v.append((x,y,up(x,y)-.05))
+        for j in range(ny-1):
+            for i in range(nx-1):
+                k=j*nx+i;q=(k,k+1,k+nx+1,k+nx)
+                if max(v[a][2] for a in q)>.1:f.append(q)
+        return smooth(mesh('cap',v,f,m))
+    g_=zmat('grassR',['#4fb455','#6cc659','#93d766','#bfe67a'],.3,7.4,False,.8,.06);rk=zmat('rockR',['#b98a84','#d3a795','#e9c5a8','#f6dcbc'],0,3.4,False);rk2=zmat('rockR2',['#c2938a','#dcb19c','#f2d2b2'],0,3.2,False)
+    sand((CX_,56.6,0),13.6,6.2,.75,1.0);hills(g_)
+    # скалы: пояс у подножия и выступы на склоне
+    for x,y,z,sx,sy,sz,k in((3.2,-3.0,.7,1.9,1.1,1.75,1),(5.6,-2.7,.6,1.6,1.1,1.3,2),(8.2,-2.2,.6,1.8,1.1,1.5,3),(10.6,-.9,.5,1.3,1.1,1.15,4),(1.0,-3.7,.4,1.1,.8,.85,5),(-9.6,-1.9,.5,1.3,1.0,1.15,6),(-11.1,-.9,.4,.9,.8,.7,7),(4.3,-1.6,2.6,1.7,1.0,1.25,8),(9.3,-1.0,1.9,1.4,1.0,1.0,9),(-3.4,-2.2,2.0,.9,.7,.6,10)):
+        stone((CX_+x,CY_+y,z),(sx,sy,sz),rk if k%2 else rk2,k*1.7)
+    for x,y,s_ in((-5.6,-5.4,.42),(-4.7,-5.7,.26),(5.0,-5.2,.5),(6.1,-5.4,.3),(12.0,-3.2,.38)):rock((CX_+x,CY_+y,.35),(s_*1.3,s_,s_*.8),rk,x,.3,3)
+    b1=mat('bush','#3aa64a',.8,noise=.15,scale=1);b2=mat('bush2','#5cc653',.8,noise=.15,scale=1);on=lambda x,y:(CX_+x,CY_+y,up(CX_+x,CY_+y))
+    x,y,z=on(1.4,.2);lighthouse(x,y,z-.35,.62)
+    x,y,z=on(-6.0,-1.6);hut(x,y,z-.35,1.0)
+    for x,y,s_,a,b in((-3.4,.4,.95,b1,b2),(-8.6,-.6,.72,b2,b1),(6.3,-.4,1.0,b1,b2),(8.4,-.2,.78,b2,b1),(4.4,.9,.7,b2,b1)):
+        p=on(x,y);tree(p[0],p[1],p[2]-.2,s_,a,b)
+    for x,y,s_ in((-4.4,-2.0,.42),(-7.6,-2.2,.36),(3.0,-1.0,.5),(-.4,-2.6,.45),(6.9,-1.9,.42),(.1,-1.4,.36)):
+        p=on(x,y);ball((p[0],p[1],p[2]+.1*s_),s_,b2,(1.15,1,.85));ball((p[0]+.8*s_,p[1],p[2]),.72*s_,b1)
+    palm(CX_-11.2,CY_-3.4,.55,1.05,3,-.30);palm(CX_-9.6,CY_-4.2,.55,.82,5,.26);palm(CX_+11.3,CY_-2.9,.5,.86,8,.30)
     # слева: горы вдали, светлее и холоднее, чтобы герой перед ними читался
     hz=zmat('hazeM',['#86b79c','#8f9fc6','#a793d6','#c9a8e2','#ffe3ea'],.3,10.5,False,.95,.05,.22);hz2=zmat('hazeM2',['#79bd8d','#8fcf9b','#a9dba6'],0,2.6,False,.95,.05,.18)
     def peak(x,y,R_,h,seed):

@@ -75,7 +75,7 @@ export class Turn {
     if (this.to !== this.was) { this.was = this.to; this.since = 0; if (phone) { this.front = 1; this.turnOf = 1; } else this.turnOf = this.to > 0 ? 0 : 1; this.clock = -0.5; } else this.since += dt;
     const tall = Math.tan(((phone ? 50 : 45) - this.near * 2 - this.go * 12 + Math.min(4, Math.abs(this.speed) * 0.04)) * RAD / 2), wide = Math.min(tall * (w / h), Math.tan(46 * RAD));
     // Пока выбора нет, герой стоит посередине левой половины. Выбран серьёзный режим: камера уходит вправо вслед за листами
-    const half = HERO_AT + Math.atan(wide / 2) / RAD, goal = Math.max(FROM + Math.atan(wide) / RAD + 1.5, (this.to < 0 ? (phone ? HERO_AT : -45) : half + (this.to > 0 ? 26 : 0)) + this.lean * 4);
+    const half = HERO_AT + Math.atan(wide / 2) / RAD, goal = Math.max(FROM + Math.atan(wide) / RAD + 1.5, (this.to < 0 ? (phone ? HERO_AT : -46.5) : half + (this.to > 0 ? 26 : 0)) + this.lean * 4);
     if (this.yaw === null || STILL) { this.yaw = goal; this.speed = 0; } else for (let i = 0; i < 4; i += 1) { this.speed += ((goal - this.yaw) * 42 - this.speed * 10.5) * (dt / 4); this.yaw += this.speed * (dt / 4); }
     this.near += ((this.to ? 1 : 0) - this.near) * Math.min(1, dt * 3);
     this.slide(dt, w, phone); if (!STILL) this.move(dt, phone);
