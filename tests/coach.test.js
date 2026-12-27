@@ -202,3 +202,28 @@ test("плечо: движение другой рукой не засчитыв
     assert.equal(coach.reps.length, 0, id); if (id === "arm_back") assert.equal(coach.problem, "otherSide");
   }
 });
+// both: вместе с нужной рукой поднимается и другая
+function frontArms(leg, steps, { hip = false } = {}) {
+  const coach = new Coach(EXERCISES.arm_side, { reps: 3, hold: 1, leg }, CONFIG), events = [], other = leg === "left" ? "right" : "left"; let p = [0, 0], frame = 0;
+  const [mine, his] = [leg, other].map((side) => (side === "left" ? [13, 15] : [14, 16]));
+  for (const [seconds, a, b] of steps) { const from = p, count = Math.round(seconds * FPS); for (let i = 1; i <= count; i += 1) {
+    p = [a, b].map((goal, k) => from[k] + ((goal - from[k]) * i) / count); frame += 1;
+    const points = mannequinPoints("arm_side", p[0], leg), shown = mannequinPoints("arm_side", p[1], other);
+    // локоть и кисть другой руки берём у человечка, который поднимает именно её
+    const [os, s] = leg === "left" ? [12, 12] : [11, 11]; for (const n of his) points[n] = { ...points[n], x: points[os].x + shown[n].x - shown[s].x, y: points[os].y + shown[n].y - shown[s].y };
+    if (hip) { const e = points[his[0]], out = Math.sign(points[os].x - points[leg === "left" ? 11 : 12].x); points[his[0]] = { ...e, x: points[os].x + out * 0.08, y: points[os].y + 0.1 }; points[his[1]] = { ...e, x: points[os].x + out * 0.01, y: points[os].y + 0.19 }; }
+    events.push(...coach.update(frame / FPS, points, 640, 480));
+  } }
+  return { coach, problems: events.filter((e) => e.type === "problem").map((e) => e.problem) };
+}
+const arms = (list, k) => list.map(([s, p]) => (k === "both" ? [s, p, p] : k === "other" ? [s, 0, p] : [s, p, 0]));
+test("рука в сторону: поднял не ту руку, видно, какую нужно", () => {
+  for (const [leg, need] of [["left", "needLeft"], ["right", "needRight"]]) {
+    const wrong = frontArms(leg, arms(reps3, "other")); assert.equal(wrong.coach.reps.length, 0); assert.ok(wrong.problems.includes(need));
+    const mixed = frontArms(leg, [...arms([...start, ...good], "own"), ...arms(good, "other"), [2.5, 0, 0], ...arms(good, "own")]);
+    assert.equal(mixed.coach.reps.length, 2); assert.deepEqual(mixed.problems, [need]); assert.equal(mixed.coach.failedCount, 0);
+  }
+});
+test("рука в сторону: обе руки сразу или вторая на поясе, подсказки нет, повторы идут", () => {
+  for (const leg of ["left", "right"]) for (const run of [frontArms(leg, arms(reps3, "both")), frontArms(leg, arms(reps3, "own")), frontArms(leg, arms(reps3, "own"), { hip: true })]) { assert.equal(run.coach.reps.length, 3); assert.deepEqual(run.problems, []); }
+});

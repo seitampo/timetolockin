@@ -6,9 +6,10 @@
 // angles     углы, по которым судит тренер
 // need       точки, которые не должны выходить за край кадра; sure: из них модель должна быть уверена в этих
 // turned     null, если человек повёрнут правильно, иначе что не так
+// swapped    человек поднял не ту руку: нужную проверяет тренер, здесь только другая
 // bones      какие линии рисовать поверх картинки
 // seen, view что написать в списке «готов к началу»; sides: там же, какую руку показать, если камера умеет их различать
-import { FINGERS, HAND, armAnglesFront, armAnglesSide, armJoints, bodyAngles, distance, facing, frontness, handAngles, handJoints, nearSide, sideJoints } from "./geometry.js";
+import { FINGERS, HAND, armAnglesFront, armAnglesSide, armJoints, bodyAngles, distance, facing, frontness, handAngles, handJoints, nearSide, otherArmUp, sideJoints } from "./geometry.js";
 import { words } from "./i18n.js";
 
 const chain = (...names) => names.slice(1).map((name, i) => [names[i], name]);
@@ -29,7 +30,7 @@ export const BODIES = words({
   armFront: {
     kind: "pose", bones: [...chain("other_hip", "other_shoulder", "shoulder", "elbow", "wrist"), ["shoulder", "hip"], ["hip", "other_hip"]],
     need: ["shoulder", "elbow", "wrist", "hip", "other_shoulder", "other_hip"], sure: ["shoulder", "elbow", "wrist", "hip"],
-    joints: armJoints, face: (j) => (j.shoulder.x >= j.other_shoulder.x ? 1 : -1), angles: armAnglesFront,
+    joints: armJoints, face: (j) => (j.shoulder.x >= j.other_shoulder.x ? 1 : -1), angles: armAnglesFront, swapped: otherArmUp,
     turned: (j, face, { points, width, height }) => (frontness(points, j, width, height) < FRONT ? "sideways" : null),
     seen: "Вижу плечи, руки и таз", view: "Ты лицом к камере",
   },

@@ -58,7 +58,7 @@ export function bodyAngles(j, face) {
 // Для упражнений рукой нужны обе стороны тела: по второй видно, наклонил ли человек корпус и поднял ли плечо
 export function armJoints(points, side, width, height) {
   const near = sideJoints(points, side, width, height), far = sideJoints(points, side === "left" ? "right" : "left", width, height);
-  return { ...near, other_shoulder: far.shoulder, other_hip: far.hip, other_ear: far.ear, nose: { x: points[0].x * width, y: points[0].y * height, visibility: points[0].visibility } };
+  return { ...near, other_shoulder: far.shoulder, other_hip: far.hip, other_ear: far.ear, other_elbow: far.elbow, other_wrist: far.wrist, nose: { x: points[0].x * width, y: points[0].y * height, visibility: points[0].visibility } };
 }
 const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -73,6 +73,8 @@ export function armAnglesFront(j, out) {
     shrug: Math.atan2(j.other_shoulder.y - j.shoulder.y, Math.abs(j.other_shoulder.x - j.shoulder.x)) * DEG - lean,   // + рабочее плечо выше второго
   };
 }
+// Другая рука поднята в сторону и прямая. Согнутая это скорее рука на поясе
+export const otherArmUp = (j, out) => Math.atan2((j.other_shoulder.x - j.other_elbow.x) * out, j.other_elbow.y - j.other_shoulder.y) * DEG > 45 && 180 - angleAt(j.other_shoulder, j.other_elbow, j.other_wrist) < 60;
 // Сбоку: face это 1, если человек смотрит вправо, -1 если влево
 export function armAnglesSide(j, face) {
   return {

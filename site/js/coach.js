@@ -87,10 +87,12 @@ export class Coach {
     const cut = need.some((p) => p.x < width * edge || p.x > width * (1 - edge) || p.y < height * edge || p.y > height * (1 - edge));
     const dim = body.sure.some((name) => joints[name].visibility < minVisibility);
     const angles = body.angles(joints, this.face);
+    // Нужная рука опущена, а другая поднята. Обе сразу поднимать можно: нужная всё равно считается
+    const swapped = Boolean(body.swapped) && ["trial", "work"].includes(this.phase) && ex.measure(angles) < this.restValue + 10 && Math.min(joints.other_elbow.visibility, joints.other_wrist.visibility) >= minVisibility && body.swapped(joints, this.face);
     const turned = this.phase === "setup" ? body.turned(joints, this.face, { points, width, height, set: this.set, oneSide: ex.oneSide, leg: this.leg }) : null;
 
     if (this.phase === "setup") this.checks = this._checkList(!cut && !dim, !turned, ex.ready(angles), turned === "otherSide");
-    if (this.wrongHand) return { problem: this.leg === "left" ? "needLeft" : "needRight" };
+    if (this.wrongHand || swapped) return { problem: this.leg === "left" ? "needLeft" : "needRight" };
     if (cut) return { problem: "edge" };
     if (dim) return { problem: "dim" };
     if (turned) return { problem: turned };
