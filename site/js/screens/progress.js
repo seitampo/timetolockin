@@ -1,4 +1,4 @@
-// Прогресс: неделя и столбики по одному упражнению. За кнопкой «Все занятия» графики, календарь, печать для врача и копия дневника
+// Прогресс: неделя, боль и доля попыток без ошибки. Градусы не показываем: обычная камера меряет их неточно, а дни, счёт и ответы про боль понятны и врачу. За кнопкой «Все занятия» графики, календарь, печать для врача и копия дневника
 import { t } from "../i18n.js";
 import { AREAS, EXERCISES, areaOf, errorName, sideName } from "../exercises.js";
 import { Dates, Store, daysThisWeek, diaryCsv, examplePlayer, failsIn, isBackup, repsIn, streak, trainedDays, upgrade, weekOf } from "../storage.js";
@@ -9,104 +9,95 @@ import { weekStrip } from "./home.js";
 import { areaTabs } from "./program.js";
 
 const COLORS = { right: "#2f6bff", left: "#ec2f2f" };
-// bars: заголовок столбиков, now: главный вывод, top: верх графика, turn: как нарисовать угол (где сустав, неподвижная часть, направление нуля и поле рисунка)
-const GOAL = {
-  seated: { bars: t`Насколько выпрямляешь колено`, now: t`Колено выпрямляется до`, hint: t`180° значит совсем прямая нога`, top: 180, turn: [[250, 90], [70, 90], 180, "20 20 480 300"] },
-  raise: { bars: t`Насколько поднимаешь ногу`, now: t`Прямая нога поднимается на`, hint: t`0° значит нога лежит`, turn: [[190, 210], [30, 210], 0, "0 20 480 260"] },
-  squat: { bars: t`Насколько сгибаешь колено в приседе`, now: t`Колено в приседе сгибается на`, hint: t`0° значит ноги прямые`, turn: [[230, 170], [230, 300], -90, "0 -10 440 350"] },
-  arm_side: { bars: t`Насколько поднимаешь руку в сторону`, now: t`Рука поднимается в сторону на`, hint: t`0° рука висит, 90° рука на уровне плеча`, turn: [[150, 110], [150, 300], 90, "0 0 440 330"] },
-  arm_back: { bars: t`Насколько отводишь руку назад`, now: t`Рука отводится назад на`, hint: t`0° рука висит`, turn: [[150, 60], [150, 250], 90, "0 0 440 310"] },
-  fist: { bars: t`Насколько сгибаешь пальцы`, now: t`Палец сгибается в сумме на`, hint: t`Сумма по трём суставам, среднее четырёх пальцев. 0° ладонь раскрыта, у полного кулака больше 200°`, dial: 270 },
-  pinch: { bars: t`Насколько сводишь пальцы`, now: t`Пальцы сходятся на`, hint: t`100% значит, что кончики пальцев сошлись`, top: 100, dial: 100 },
-};
-
 export function openProgress() { overview(AREAS[Store.player.area].order[0]); }
 
 function overview(exercise) {
   const player = Store.player, sessions = player.sessions.filter((s) => repsIn(s) > 0), area = areaOf(exercise), days = daysThisWeek(player), row = streak(player);
   const top = el("div", { class: "title" }, heading(t`Прогресс`), areaTabs(EXERCISES[exercise].area, (key) => overview(AREAS[key].order[0])));
-  if (!sessions.length) return show("progress", "progress", top, el("div", { class: "empty" }, el("div", { class: "pic win", "aria-hidden": "true" }), el("div", {}, el("p", { class: "lead" }, t`После первого занятия здесь появятся углы, боль и дни.`),
+  if (!sessions.length) return show("progress", "progress", top, el("div", { class: "empty" }, el("div", { class: "pic win", "aria-hidden": "true" }), el("div", {}, el("p", { class: "lead" }, t`После первого занятия здесь появятся дни, повторы и боль.`),
     button(t`Посмотреть пример за месяц`, () => render(examplePlayer(), exercise), "primary"), button(t`Загрузить копию дневника`, importBackup, "line"))));
 
   show("progress", "progress", top, el("div", { class: "columns" },
     el("section", {}, el("p", { class: "thisWeek" }, el("b", {}, String(days)), plural(days, t`день с занятиями на этой неделе`, t`дня с занятиями на этой неделе`, t`дней с занятиями на этой неделе`).replace(/^\d+ /, "")), weekStrip(player, Dates.key()),
-      el("p", { class: "streak" }, row ? t`${plural(row, t`день`, t`дня`, t`дней`)} подряд. Один пропуск серию не сбивает.` : t`Серия начнётся с первого занятия.`), nextCard(player)),
-    el("section", {}, el("h2", {}, GOAL[exercise].bars), bars(angles(sessions, exercise)[0], exercise),
+      el("p", { class: "streak" }, row ? t`${plural(row, t`день`, t`дня`, t`дней`)} подряд. Один пропуск серию не сбивает.` : t`Серия начнётся с первого занятия.`), painNow(inArea(sessions, area)), nextCard(player)),
+    el("section", {}, el("h2", {}, t`Попытки без ошибки`), bars(clean(sessions, exercise)[0]),
       choice(t`Упражнение`, area.order.map((id) => [id, EXERCISES[id].name]), exercise, overview))),
   button([t`Все занятия`, icon("right")], () => render(player, exercise), "all"));
 }
 
-// До пяти столбиков: лучший результат каждой недели, а пока недель мало, последние дни
-function bars(series, exercise) {
+const inArea = (sessions, area) => sessions.filter((s) => s.items.some((i) => areaOf(i.exercise) === area));   // колено и плечо болят по-разному
+const upper = (text) => text[0].toUpperCase() + text.slice(1);
+
+// Собирает занятия по неделям, а пока недель мало, по дням. pick достаёт из занятия то, что считаем. Дата у недели это последнее занятие
+function periods(sessions, pick) {
+  const group = (keyOf) => { const all = new Map(); for (const s of sessions) { const found = pick(s); if (found === null) continue; const key = keyOf(s.day), now = all.get(key); all.set(key, { day: now && now.day > s.day ? now.day : s.day, found: [...(now?.found ?? []), found] }); } return [...all.values()].sort((a, b) => a.day.localeCompare(b.day)); };
+  const weeks = group((day) => weekOf(day)[0]);
+  return { weekly: weeks.length > 2, points: weeks.length > 2 ? weeks : group((day) => day) };
+}
+
+// Сколько процентов попыток засчитано без ошибки, отдельно для каждой стороны
+function clean(sessions, exercise) {
+  return ["right", "left"].map((leg) => {
+    const { weekly, points } = periods(sessions, (s) => { const items = s.items.filter((i) => i.exercise === exercise && i.leg === leg), reps = repsIn({ items }), tries = reps + failsIn({ items }); return tries ? { reps, tries } : null; });
+    const sum = (found, key) => found.reduce((n, one) => n + one[key], 0);
+    return { leg, weekly, name: sideName(exercise, leg), color: COLORS[leg], points: points.map(({ day, found }) => ({ day, value: Math.round((sum(found, "reps") / sum(found, "tries")) * 100) })) };
+  }).filter((s) => s.points.length);
+}
+
+// До пяти столбиков, последний это сейчас
+function bars(series) {
   if (!series) return el("p", { class: "lead" }, t`Этого упражнения в дневнике ещё нет.`);
-  const weeks = new Map(), { unit } = EXERCISES[exercise];
-  for (const { day, value } of series.points) { const monday = weekOf(day)[0]; if (value >= (weeks.get(monday)?.value ?? -Infinity)) weeks.set(monday, { day, value }); }
-  const points = (weeks.size > 2 ? [...weeks.values()] : series.points).slice(-5), values = points.map((p) => p.value), low = Math.max(0, Math.min(...values) - Math.max(20, (Math.max(...values) - Math.min(...values)) * 1.5)), high = Math.max(...values, low + 1);
-  return el("div", { class: "bars" }, el("ol", {}, points.map(({ day, value }, i) => el("li", { class: i === points.length - 1 ? "on" : "" }, el("b", {}, `${value}${unit}`), el("i", { style: `--h:${(value - low) / (high - low)}` }), Dates.text(day, { day: "numeric", month: "short" })))),
-    el("p", { class: "small" }, `${series.name[0].toUpperCase()}${series.name.slice(1)}. ${GOAL[exercise].hint}`));
+  const points = series.points.slice(-5);
+  return el("div", { class: "bars" }, el("ol", {}, points.map(({ day, value }, i) => el("li", { class: i === points.length - 1 ? "on" : "" }, el("b", {}, `${value}%`), el("i", { style: `--h:${value / 100}` }), Dates.text(day, { day: "numeric", month: "short" })))),
+    el("p", { class: "small" }, `${upper(series.name)}. ${series.weekly ? t`Один столбик это одна неделя` : t`Один столбик это один день`}`));
+}
+
+// Боль до занятия: сначала и сейчас. Это ответы самого человека, камера тут ни при чём
+function painNow(sessions) {
+  const { weekly, points } = periods(sessions, (s) => s.painBefore), mean = ({ found }) => Math.round(found.reduce((a, b) => a + b, 0) / found.length);
+  if (!points.length) return null;
+  const number = (value, label) => el("span", {}, el("b", {}, String(value)), label);
+  return el("div", { class: "hurt" }, el("p", {}, el("strong", {}, t`Боль до занятия`), el("span", { class: "small" }, weekly ? t`от 0 до 10, в среднем за неделю` : t`от 0 до 10`)), points.length > 1 ? number(mean(points[0]), t`сначала`) : null, number(mean(points.at(-1)), t`сейчас`));
 }
 
 function render(player, exercise) {
   const sessions = player.sessions.filter((s) => repsIn(s) > 0), example = player.example;
-  const area = areaOf(exercise), reps = sessions.reduce((n, s) => n + repsIn(s), 0), fails = sessions.reduce((n, s) => n + failsIn(s), 0), series = angles(sessions, exercise);
+  const area = areaOf(exercise), reps = sessions.reduce((n, s) => n + repsIn(s), 0), fails = sessions.reduce((n, s) => n + failsIn(s), 0), series = clean(sessions, exercise);
   const number = (value, label) => el("div", {}, el("b", {}, value), el("span", {}, label));
   show("page", "progress", el("div", { class: "sheet" }, el("header", { class: "noPrint" }, button([icon("left"), t`Назад`], openProgress, "back"), el("p", { class: "d" }, t`Все занятия`)),
       example ? el("p", { class: "notice" }, t`Это придуманные данные. Они показывают, как будет выглядеть твой месяц. `, button(t`Вернуться к своим`, openProgress, "link")) : null,
       el("p", { class: "printOnly" }, t`${player.name}, ${player[area.side] === "both" ? area.sides.both : sideName(exercise, player[area.side])}. Напечатано ${Dates.text(Dates.key(), { day: "numeric", month: "long", year: "numeric" })}`),
       el("div", { class: "noPrint row" }, choice(t`Раздел`, Object.entries(AREAS).map(([key, { name }]) => [key, name]), EXERCISES[exercise].area, (key) => render(player, AREAS[key].order[0])), choice(t`Упражнение`, area.order.map((id) => [id, EXERCISES[id].name]), exercise, (id) => render(player, id))),
       finding(series, exercise, example),
-      el("div", { class: "numbers" }, number(String(trainedDays(player).length), t`дней с занятиями`), number(String(streak(player)), t`дней подряд сейчас`), number(String(reps), t`засчитано повторов`), number(`${Math.round((reps / (reps + fails)) * 100)}%`, t`попыток без ошибки`)),
-      el("div", { class: "charts" }, panel(angleChart(series, exercise)), panel(painChart(sessions))),
-      el("p", { class: "small" }, t`Эти числа считает обычная камера, она может ошибаться. Смотри на общее направление, а не на разницу между двумя днями.`),
+      el("div", { class: "numbers" }, number(String(trainedDays(player).length), t`дней с занятиями`), number(String(streak(player)), t`дней подряд сейчас`), number(String(reps), t`засчитано повторов`), number(`${Math.round((reps / (reps + fails)) * 100)}%`, t`без ошибки за всё время`)),
+      el("div", { class: "charts" }, panel(cleanChart(series)), panel(painChart(inArea(sessions, area)))),
+      el("p", { class: "small" }, t`Повторы и ошибки считает обычная камера, она может ошибаться. Смотри на общее направление, а не на разницу между двумя днями. Боль отмечаешь ты.`),
       panel(el("h2", {}, t`Дни за пять недель`), calendar(player)),
       panel(el("details", {}, el("summary", {}, t`Все занятия таблицей`), sessionTable(sessions))),
       example ? null : el("div", { class: "row noPrint" }, button(t`Напечатать для врача`, () => { document.querySelector("details").open = true; print(); }), button(t`Скачать таблицу`, () => saveFile("movemo-dnevnik.csv", `\ufeff${diaryCsv(player)}`, "text/csv")),
         button(t`Сохранить копию дневника`, () => saveFile("movemo-kopiya.json", JSON.stringify(Store.data), "application/json")), button(t`Загрузить копию`, importBackup))));
 }
 
-// Лучший результат за каждый день, отдельно для каждой стороны
-function angles(sessions, exercise) {
-  return ["right", "left"].map((leg) => {
-    const byDay = new Map();
-    for (const s of sessions) for (const i of s.items) if (i.exercise === exercise && i.leg === leg && i.best !== null) byDay.set(s.day, Math.max(i.best, byDay.get(s.day) || 0));
-    return { leg, name: sideName(exercise, leg), color: COLORS[leg], points: [...byDay].map(([day, value]) => ({ day, value })).sort((a, b) => a.day.localeCompare(b.day)) };
-  }).filter((s) => s.points.length);
-}
-
 function finding(series, exercise, example) {
-  if (!series.length) return el("section", { class: `finding ${exercise}` }, el("div", {}, heading(EXERCISES[exercise].name), el("p", { class: "lead" }, t`Этого упражнения в дневнике ещё нет.`)));
-  const { points, name } = series[0], { unit } = EXERCISES[exercise], first = points[0].value, last = points[points.length - 1].value;
-  return el("section", { class: `finding ${exercise}` },
-    el("div", {}, heading(`${GOAL[exercise].now} ${last}${unit}`), el("p", { class: "lead" }, points.length > 1 ? t`${Dates.text(points[0].day)} было ${first}${unit}. Сейчас ${name}${example ? t` в примере` : ""}: ${last}${unit}.` : t`Это первый замер, дальше будет видно, что меняется.`)),
-    (GOAL[exercise].dial ? dial : jointPicture)(exercise, first, last));
+  const { name } = EXERCISES[exercise];
+  if (!series.length) return el("section", { class: "finding" }, el("div", {}, heading(name), el("p", { class: "lead" }, t`Этого упражнения в дневнике ещё нет.`)));
+  const { points, name: side } = series[0], first = points[0].value, last = points.at(-1).value;
+  return el("section", { class: "finding" }, el("div", {}, heading(t`${last}% попыток без ошибки`),
+    el("p", { class: "lead" }, `${name}, ${side}${example ? t` в примере` : ""}. ${points.length > 1 ? t`Сначала было ${first}%.` : t`Это первое занятие, дальше будет видно, что меняется.`}`)), dial(first, last));
 }
 
-// Нога или рука сейчас и в первый день. Между ними закрашен угол, который добавился
-function jointPicture(exercise, first, last) {
-  const [pivot, fixed, zero, viewBox] = GOAL[exercise].turn, length = 170;
-  const at = (value, r = length) => { const a = ((zero - value) * Math.PI) / 180; return [pivot[0] + Math.cos(a) * r, pivot[1] + Math.sin(a) * r]; };
-  const line = (to, color, width, extra = {}) => svg("line", { x1: pivot[0], y1: pivot[1], x2: to[0], y2: to[1], stroke: color, "stroke-width": width, "stroke-linecap": "round", ...extra });
-  const [a, b] = [Math.min(first, last), Math.max(first, last)], sector = Array.from({ length: 13 }, (_, i) => at(a + ((b - a) * i) / 12, 130).join(",")).join(" ");
-  const label = (value, text, bold) => { const [x, y] = at(value, length + 64); return svg("text", { x, y: y + 8, "text-anchor": "middle", fill: "currentColor", "font-size": bold ? 34 : 22, "font-weight": bold ? 850 : 600, "font-family": "Golos Text, sans-serif" }, text); };
-  return svg("svg", { viewBox, role: "img", "aria-label": t`Было ${first} градусов, сейчас ${last}` },
-    svg("polygon", { points: `${pivot.join(",")} ${sector}`, fill: "currentColor", opacity: 0.18 }), line(at(first), "currentColor", 30, { opacity: 0.35 }), line(fixed, "currentColor", 36), line(at(last), "currentColor", 32),
-    svg("circle", { cx: pivot[0], cy: pivot[1], r: 9, fill: "var(--field)" }), Math.abs(last - first) > 12 ? label(first, `${first}°`, false) : "", label(last, `${last}°`, true));
-}
-
-// Для кисти угла одного сустава нет, поэтому шкала полукругом: сколько было и сколько стало из возможного
-function dial(exercise, first, last) {
-  const most = GOAL[exercise].dial, { unit } = EXERCISES[exercise], at = (value, r) => { const a = Math.PI * (1 + Math.max(0, Math.min(1, value / most))); return `${240 + Math.cos(a) * r},${230 + Math.sin(a) * r}`; };
+// Шкала полукругом: сколько попыток из ста засчитано. Чёрточка показывает, сколько было сначала
+function dial(first, last) {
+  const at = (value, r) => { const a = Math.PI * (1 + value / 100); return [240 + Math.cos(a) * r, 230 + Math.sin(a) * r]; }, [x1, y1] = at(first, 132), [x2, y2] = at(first, 208);
   const arc = (to, opacity) => svg("path", { d: `M${at(0, 170)} A170,170 0 0 1 ${at(to, 170)}`, fill: "none", stroke: "currentColor", "stroke-width": 44, opacity });
-  return svg("svg", { viewBox: "0 20 480 250", role: "img", "aria-label": t`Было ${first}${unit}, сейчас ${last}${unit}` }, arc(most, 0.18), arc(last, 1), svg("line", { x1: at(first, 132).split(",")[0], y1: at(first, 132).split(",")[1], x2: at(first, 208).split(",")[0], y2: at(first, 208).split(",")[1], stroke: "var(--field)", "stroke-width": 6 }),
-    svg("text", { x: 240, y: 226, "text-anchor": "middle", fill: "currentColor", "font-size": 96, "font-weight": 900, "font-family": "Golos Text, sans-serif" }, `${last}${unit}`));
+  return svg("svg", { viewBox: "0 20 480 250", role: "img", "aria-label": t`Было ${first}%, сейчас ${last}%` }, arc(100, 0.18), last ? arc(last, 1) : "", first === last ? "" : svg("line", { x1, y1, x2, y2, stroke: "var(--field)", "stroke-width": 6 }),
+    svg("text", { x: 240, y: 226, "text-anchor": "middle", fill: "currentColor", "font-size": 96, "font-weight": 900, "font-family": "Golos Text, sans-serif" }, `${last}%`));
 }
 
-function angleChart(series, exercise) {
-  const { unit } = EXERCISES[exercise], name = unit === "%" ? t`Сближение по дням` : t`Угол по дням`, title = el("h2", {}, name), { top } = GOAL[exercise];
+function cleanChart(series) {
+  const title = el("h2", {}, t`Попытки без ошибки`);
   if (!series.length) return el("figure", {}, title, el("p", {}, t`Пока пусто.`));
-  const values = series.flatMap((s) => s.points.map((p) => p.value)), lowest = Math.max(0, Math.floor((Math.min(...values) - 8) / 20) * 20);
-  const min = top ? Math.min(top - 40, lowest) : lowest, max = top || Math.max(min + 40, Math.ceil((Math.max(...values) + 4) / 20) * 20);   // top это предел: прямее 180° нога не бывает
-  return el("figure", {}, title, el("p", { class: "small" }, GOAL[exercise].hint), lineChart({ series, unit, min, max, steps: 4, label: name }), series.length > 1 ? legend(series) : null);
+  return el("figure", {}, title, el("p", { class: "small" }, t`Чем выше, тем лучше`), lineChart({ series, unit: "%", min: 0, max: 100, steps: 4, label: t`Попытки без ошибки` }), series.length > 1 ? legend(series) : null);
 }
 
 function painChart(sessions) {
@@ -127,8 +118,8 @@ function calendar(player) {
 
 function sessionTable(sessions) {
   const rows = [...sessions].reverse().flatMap((s) => s.items.filter((i) => i.reps || i.misses).map((i) => el("tr", {}, el("th", { scope: "row" }, Dates.text(s.day)), [EXERCISES[i.exercise].name, sideName(i.exercise, i.leg), String(i.reps),
-    i.best === null ? t`нет` : `${i.best}${EXERCISES[i.exercise].unit}`, `${s.painBefore ?? "?"} → ${s.painAfter ?? "?"}`, Object.entries(i.errors).map(([key, n]) => `${errorName(i.exercise, key)} (${n})`).join(", ")].map((text) => el("td", {}, text)))));
-  return el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, [t`День`, t`Упражнение`, t`Сторона`, t`Засчитано`, t`Результат`, t`Боль`, t`Не засчитано из-за ошибки`].map((t) => el("th", { scope: "col" }, t)))), el("tbody", {}, rows)));
+    `${s.painBefore ?? "?"} → ${s.painAfter ?? "?"}`, Object.entries(i.errors).map(([key, n]) => `${errorName(i.exercise, key)} (${n})`).join(", ")].map((text) => el("td", {}, text)))));
+  return el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, [t`День`, t`Упражнение`, t`Сторона`, t`Засчитано`, t`Боль`, t`Не засчитано из-за ошибки`].map((t) => el("th", { scope: "col" }, t)))), el("tbody", {}, rows)));
 }
 
 function importBackup() {

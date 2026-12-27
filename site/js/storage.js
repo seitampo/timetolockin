@@ -9,6 +9,7 @@ import { AREAS, EXERCISES, ORDER, areaOf, errorName } from "./exercises.js";
 //             items: [{ exercise, leg, target, reps, misses, best, errors: { ключ: сколько раз } }] }
 //             leg это рабочая сторона, для упражнений рукой тоже: так устроены первые дневники
 //             reps это засчитанные повторы, errors это незасчитанные из-за ошибок, misses это недотянутые
+//             best это лучший угол по камере. Он неточный, поэтому людям его не показываем, но в дневнике храним: пригодится, если проверим камеру прибором
 
 export const Dates = {
   key(date = new Date()) { return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-"); },
@@ -128,10 +129,10 @@ export function todayPlan(player, pain, area = player.area) {
 export const planMinutes = (items) => Math.max(1, Math.round((items.reduce((sum, i) => sum + i.reps * (i.hold + 4) + 20, 0) + Math.max(0, items.length - 1) * CONFIG.restSeconds) / 60));
 
 export function diaryCsv(player) {
-  const rows = [[t`день`, t`время`, t`режим`, t`упражнение`, t`сторона`, t`засчитано`, t`с ошибкой`, t`недотянул`, t`лучший результат`, t`боль до`, t`боль после`, t`остановился из-за боли`, t`ошибки`]];
+  const rows = [[t`день`, t`время`, t`режим`, t`упражнение`, t`сторона`, t`засчитано`, t`с ошибкой`, t`недотянул`, t`боль до`, t`боль после`, t`остановился из-за боли`, t`ошибки`]];
   for (const s of player.sessions) for (const i of s.items) {
     const errors = Object.entries(i.errors).map(([key, count]) => `${errorName(i.exercise, key)}: ${count}`).join("; ");
-    rows.push([s.day, s.time, s.view === "game" ? t`игра` : t`показ`, EXERCISES[i.exercise].name, areaOf(i.exercise).sides[i.leg], i.reps, failsIn({ items: [i] }), i.misses, i.best === null ? "" : `${i.best}${EXERCISES[i.exercise].unit}`, s.painBefore ?? "", s.painAfter ?? "", s.stopped ? t`да` : "", errors]);
+    rows.push([s.day, s.time, s.view === "game" ? t`игра` : t`показ`, EXERCISES[i.exercise].name, areaOf(i.exercise).sides[i.leg], i.reps, failsIn({ items: [i] }), i.misses, s.painBefore ?? "", s.painAfter ?? "", s.stopped ? t`да` : "", errors]);
   }
   return rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(";")).join("\r\n");
 }

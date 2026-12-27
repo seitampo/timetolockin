@@ -39,9 +39,9 @@ export function openResult(session, { practice, finished, notice }) {
   const area = areaOf(session.items[0].exercise), player = Store.player, reps = repsIn(session), fails = failsIn(session);
   const title = session.stopped ? t`Остановились, и это правильно` : practice ? t`Проба закончена` : finished ? t`Готово!` : t`На сегодня хватит`;
   const cards = session.items.filter((i) => i.reps || i.misses || failsIn({ items: [i] })).map((item) => {
-    const before = previousBest(player, session, item), change = before === null || item.best === null ? 0 : item.best - before, wrong = failsIn({ items: [item] });
+    const wrong = failsIn({ items: [item] }), before = previousFails(player, session, item);
     return el("li", {}, el("div", {}, el("strong", {}, `${EXERCISES[item.exercise].name}${player[area.side] === "both" && EXERCISES[item.exercise].oneSide ? `, ${sideName(item.exercise, item.leg)}` : ""}`),
-      el("span", {}, wrong ? t`Не засчитано с ошибкой: ${wrong}` : t`Без ошибок`), item.best === null ? null : el("span", {}, `${EXERCISES[item.exercise].unit === "%" ? t`Сближение` : t`Угол`} ${item.best}${EXERCISES[item.exercise].unit}${change ? t`, ${change > 0 ? "+" : "−"}${Math.abs(change)}${EXERCISES[item.exercise].unit} к прошлому разу` : ""}`)), el("b", {}, t`${item.reps} из ${item.target}`));
+      el("span", {}, wrong ? t`Не засчитано с ошибкой: ${wrong}` : t`Без ошибок`, before > wrong ? t`, в прошлый раз было ${before}` : "")), el("b", {}, t`${item.reps} из ${item.target}`));
   });
   const advice = el("p", { class: "lead", role: "status" }, session.stopped ? t`Сегодня больше не продолжай, завтра тоже отдых. Если боль не пройдёт, ${area.show}.` : "");
   if (session.stopped && !practice) addRest(player, Dates.shift(session.day, 1));
@@ -70,10 +70,11 @@ function focusText(session) {
   const ex = EXERCISES[worst.exercise], tip = ex[worst.key] || ex.errors[worst.key].say;
   return t`Главное на следующий раз: ${tip.toLowerCase()} (${ex.name.toLowerCase()}, ${plural(worst.count, t`раз`, t`раза`, t`раз`)}).`;
 }
-function previousBest(player, session, item) {
+// Сколько ошибок было в этом же упражнении в прошлый раз
+function previousFails(player, session, item) {
   for (const s of [...player.sessions].reverse()) {
-    const same = s === session ? null : s.items.find((i) => i.exercise === item.exercise && i.leg === item.leg && i.best !== null);
-    if (same) return same.best;
+    const same = s === session ? null : s.items.find((i) => i.exercise === item.exercise && i.leg === item.leg && (i.reps || failsIn({ items: [i] })));
+    if (same) return failsIn({ items: [same] });
   }
   return null;
 }
