@@ -2,43 +2,42 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Страница скачивает только свои файлы. Чужие адреса нужны, только если снимает телефон: 0.peerjs.com помогает ему найти экран,
      broker.emqx.io или broker.hivemq.com передаёт зашифрованные точки, если устройства в разных сетях. Видео и дневник никуда не отправляются -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; form-action 'none'">
 <title>Movemo: упражнения для колена, плеча и пальцев</title>
 <meta name="description" content="Упражнения для колена, плеча и пальцев, в которых ты управляешь игрой своим движением. Камера видит движение, тренер считает повторы и говорит, что исправить.">
-<meta name="theme-color" content="#111736">
+<meta name="theme-color" content="#141a44">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header id="top"></header>
 <main id="page"></main>
 
 <section id="play" hidden>
-  <div id="stage"><canvas id="scene" aria-hidden="true"></canvas></div>
-  <aside id="side">
-    <canvas id="preview" role="img" aria-label="Что видит камера"></canvas>
-    <div id="score">
-      <p id="exName"></p>
-      <div id="counter">
-        <svg id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" transform="rotate(-90 60 60)"/><circle id="ringDone" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"/></svg>
-        <p id="reps"><b></b><span></span></p>
-      </div>
-      <p id="failed"></p>
-    </div>
-    <div id="controls">
-      <button type="button" id="pain" class="danger">Больно, стоп</button>
-      <button type="button" id="skip">Пропустить</button>
-      <button type="button" id="quit">Закончить</button>
-      <button type="button" id="mute"></button>
-    </div>
-  </aside>
+  <div id="stage"><canvas id="scene" aria-hidden="true"></canvas><div id="move" aria-hidden="true"></div></div>
+  <canvas id="preview" role="img" aria-label="Что видит камера"></canvas>
+  <button type="button" id="quit" aria-label="Закончить"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+  <p id="exName"></p>
+  <button type="button" id="mute"></button>
   <div id="prompt">
     <div role="status"><strong id="hint"></strong><span id="note"></span></div>
     <ul id="checks"></ul>
+  </div>
+  <div id="score"><p id="reps"><b></b><span></span></p><p id="failed"></p><div id="bars" aria-hidden="true"></div></div>
+  <div id="controls">
+    <button type="button" id="flip" class="line">Другая камера</button>
+    <button type="button" id="pain"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4 4h16v16H4z"/></svg>Больно, стоп</button>
+    <button type="button" id="pause"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg><span>Пауза</span></button>
+  </div>
+  <div id="paused" role="dialog" aria-label="Пауза" hidden>
+    <h2>Пауза</h2><p>Вернись в исходное положение и нажми «Продолжить»</p>
+    <button type="button" id="resume" class="primary">Продолжить</button>
+    <button type="button" id="skip">Пропустить упражнение</button>
+    <button type="button" id="finish">Закончить занятие</button>
   </div>
 </section>
 <video id="video" playsinline muted></video>

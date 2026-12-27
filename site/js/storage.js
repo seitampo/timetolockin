@@ -55,12 +55,16 @@ export function upgrade(data) {
   return data;
 }
 
+// Одно упражнение из занятия. Приходит из файла копии или с большого экрана, поэтому проверяем каждое поле
+export function isItem(i) {
+  return Boolean(i) && ORDER.includes(i.exercise) && ["left", "right"].includes(i.leg) && [i.target, i.reps, i.misses].every(Number.isFinite)
+    && (i.best === null || Number.isFinite(i.best)) && Boolean(i.errors) && typeof i.errors === "object" && Object.values(i.errors).every(Number.isFinite);
+}
+
 // Проверяем файл копии, прежде чем заменить им дневник
 export function isBackup(data) {
-  const text = (v) => typeof v === "string", day = (v) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v), number = (v) => Number.isFinite(v);
-  const item = (i) => i && ORDER.includes(i.exercise) && ["left", "right"].includes(i.leg) && [i.target, i.reps, i.misses].every(number)
-    && (i.best === null || number(i.best)) && i.errors && typeof i.errors === "object" && Object.values(i.errors).every(number);
-  const session = (s) => s && day(s.day) && text(s.time) && number(s.points) && [s.painBefore, s.painAfter].every((v) => v === null || number(v)) && Array.isArray(s.items) && s.items.every(item);
+  const text = (v) => typeof v === "string", day = (v) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v), number = Number.isFinite;
+  const session = (s) => s && day(s.day) && text(s.time) && number(s.points) && [s.painBefore, s.painAfter].every((v) => v === null || number(v)) && Array.isArray(s.items) && s.items.every(isItem);
   const plan = (p) => p && ORDER.every((id) => (!p[id] && EXERCISES[id].area !== "knee") || p[id] && typeof p[id].on === "boolean" && number(p[id].reps) && number(p[id].hold));
   const player = (p) => p && text(p.id) && text(p.name) && ["left", "right", "both"].includes(p.leg) && [undefined, "left", "right", "both"].includes(p.arm) && plan(p.plan) && Array.isArray(p.sessions) && p.sessions.every(session) && Array.isArray(p.restDays) && p.restDays.every(day);
   return Boolean(data) && Array.isArray(data.players) && data.players.every(player);
@@ -73,6 +77,13 @@ export const trainedDays = (player) => [...new Set(player.sessions.filter((s) =>
 
 // Занимался ли этим разделом в этот день
 export const trainedArea = (player, day, area) => player.sessions.some((s) => s.day === day && s.items.some((i) => i.reps > 0 && EXERCISES[i.exercise].area === area));
+
+// Неделя с понедельника по воскресенье, в которую входит этот день
+export function weekOf(today = Dates.key()) {
+  const [y, m, d] = today.split("-").map(Number), monday = Dates.shift(today, -((new Date(y, m - 1, d).getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => Dates.shift(monday, i));
+}
+export const daysThisWeek = (player, today = Dates.key()) => { const trained = new Set(trainedDays(player)); return weekOf(today).filter((day) => trained.has(day)).length; };
 
 // Серия: сколько дней с занятиями подряд. Один пропуск её не сбивает, день отдыха из-за боли тоже.
 export function streak(player, today = Dates.key()) {

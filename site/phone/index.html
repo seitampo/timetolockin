@@ -6,10 +6,10 @@
 <!-- Видео идёт на экран только напрямую. 0.peerjs.com помогает найти экран, broker.emqx.io или broker.hivemq.com передаёт зашифрованные точки, если сети разные -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; form-action 'none'">
 <title>Movemo: телефон снимает</title>
-<meta name="theme-color" content="#111736">
+<meta name="theme-color" content="#141a44">
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/fonts.css">
-<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/app.css">
 <link rel="stylesheet" href="phone.css">
 </head>
 <body>
@@ -25,7 +25,7 @@
 <section id="shoot" hidden>
   <canvas id="view" role="img" aria-label="Что видит камера телефона"></canvas>
   <p id="link" role="status"></p>
-  <div id="buttons"><button type="button" id="flip">Другая камера</button><button type="button" id="stop">Закончить</button></div>
+  <div id="buttons" class="row"><button type="button" id="flip">Другая камера</button><button type="button" id="stop">Закончить</button></div>
 </section>
 <script type="module" src="phone.js"></script>
 </body>

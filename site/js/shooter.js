@@ -1,0 +1,58 @@
+// Телефон снимает: камера, точки поверх картинки и связь с большим экраном. Общее для страницы phone/ и для занятия, начатого в приложении на телефоне.
+import { BODIES } from "./bodies.js";
+import { CONFIG } from "./config.js";
+import { PhoneLink, packFrame } from "./link.js";
+import { Awake } from "./awake.js";
+
+const BODY_BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [27, 29], [29, 31], [24, 26], [26, 28], [28, 30], [30, 32]];
+
+export class Shooter {
+  // camera: общая с занятием на этом же телефоне, чтобы модель не скачивалась дважды. onchange: изменилась связь или модель. onnews: новости занятия с большого экрана. onfail(ошибка): камера или модель перестала работать
+  constructor(camera, view, { onchange = () => {}, onnews, onfail = () => {} } = {}) {
+    this.camera = camera; this.view = view; this.onchange = onchange; this.onnews = onnews; this.onfail = onfail;
+    this.kind = "pose"; this.facing = "environment"; this.active = false; this.extra = {};            // extra: что отправить вместе с каждым кадром
+    document.addEventListener("visibilitychange", () => { if (this.active && document.visibilityState === "visible" && this.camera.lost) this._again().catch((error) => this.onfail(error)); });
+  }
+
+  // kind: что искать на картинке, "pose" тело или "hand" кисть. Потом это решает большой экран
+  async start(code, kind, onprogress) {
+    this.kind = kind;
+    try { await this.camera.start(onprogress, kind, this.facing); } catch (error) { this.camera.stop(); throw error; }
+    this.active = true; Awake.on();
+    this.link = new PhoneLink(code, { onstate: this.onchange, onwant: (next) => this._want(next), onnews: this.onnews, stream: this.camera.stream });
+  }
+
+  get connected() { return Boolean(this.link?.ready); }
+  get loading() { return this.camera.kind !== this.kind; }                                             // экран попросил другую модель, она ещё скачивается
+
+  async _want(next) {
+    if (next === this.kind || !this.active) return;
+    this.kind = next; this.onchange();
+    try { await this.camera.use(next); if (this.kind !== next) await this.camera.use(this.kind); } catch (error) { this.onfail(error); return; }
+    this.onchange();
+  }
+
+  async _again() { await this.camera.start(undefined, this.kind, this.facing); this.link.show(this.camera.stream); }
+  flip() { this.facing = this.facing === "user" ? "environment" : "user"; return this._again(); }
+
+  // Вызывается на каждом кадре
+  tick(now) {
+    if (!this.active || !this.camera.detect(now, CONFIG.detect.maxFps)) return;
+    const { points, width, height, kind } = this.camera;
+    this.link.send({ ...packFrame(now, points, width, height, kind), ...this.extra });
+    this._draw(width, height);
+  }
+
+  _draw(w, h) {
+    const { view, camera } = this, ctx = view.getContext("2d");
+    if (!w || !view.clientWidth) return;
+    if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+    ctx.drawImage(camera.video, 0, 0, w, h);
+    if (!camera.points) return;
+    ctx.strokeStyle = "#c8f31d"; ctx.lineWidth = w / 90; ctx.lineCap = "round"; ctx.beginPath();
+    for (const [a, b] of camera.kind === "hand" ? BODIES.hand.bones : BODY_BONES) { ctx.moveTo(camera.points[a].x * w, camera.points[a].y * h); ctx.lineTo(camera.points[b].x * w, camera.points[b].y * h); }
+    ctx.stroke();
+  }
+
+  stop() { this.active = false; this.extra = {}; this.link?.close(); this.link = null; this.camera.stop(); Awake.off(); }
+}
