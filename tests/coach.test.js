@@ -165,3 +165,40 @@ test("пропал из кадра: модель берёт личный обр�
 test("для сидя и лёжа модели пока нет, работают правила", () => {
   for (const id of ["seated", "raise"]) assert.equal(new Coach(EXERCISES[id], { reps: 3, hold: 1, leg: "right" }, CONFIG, KneeModel).judge, null);
 });
+
+// ---------- левая и правая рука ----------
+// hand(секунда): что говорит модель кисти, от -1 левая до 1 правая. mirror: в кадре другая рука, то есть зеркальные точки
+function showHand(id, leg, steps, hand, { reps = 3 } = {}) {
+  const coach = new Coach(EXERCISES[id], { reps, hold: 1, leg }, CONFIG), events = []; let p = 0, frame = 0;
+  for (const [seconds, target] of steps) { const from = p, count = Math.round(seconds * FPS); for (let i = 1; i <= count; i += 1) { p = from + ((target - from) * i) / count; frame += 1; const h = hand(frame / FPS, frame); events.push(...coach.update(frame / FPS, h === null ? null : mannequinPoints(id, p, h < 0 ? "left" : "right", { part: coach.part }), 640, 480, h ?? 0)); } }
+  return { coach, events };
+}
+const reps3 = [...start, ...good, ...good, ...good];
+for (const id of ["fist", "pinch"]) {
+  test(`${id}: другая рука не засчитывается, и видно, какую показать`, () => {
+    for (const [leg, other, need] of [["right", -0.95, "needRight"], ["left", 0.95, "needLeft"]]) {
+      const { coach } = showHand(id, leg, reps3, () => other);
+      assert.equal(coach.reps.length, 0); assert.equal(coach.problem, need); assert.ok(coach.wrongHand); assert.ok(coach.checks.some((c) => !c.ok && c.text === coach.body.sides[leg]));
+      const right = showHand(id, leg, reps3, () => -other); assert.equal(right.coach.reps.length, 3); assert.equal(right.coach.phase, "done");
+    }
+  });
+  test(`${id}: сменил руку посреди занятия, счёт стоит, вернул и продолжил`, () => {
+    const away = [[1, 0]], begin = [...start, ...good], seconds = begin.reduce((sum, [s]) => sum + s, 0), swap = [...away, ...good, ...good], gone = seconds + 0.4, back = seconds + swap.reduce((sum, [s]) => sum + s, 0);
+    const { coach, events } = showHand(id, "right", [...begin, ...swap, [2.5, 0], ...good], (t) => (t > seconds && t < gone ? null : t >= gone && t < back ? -0.95 : 0.95));
+    assert.equal(coach.reps.length, 2); assert.ok(events.some((e) => e.type === "problem" && e.problem === "needRight")); assert.equal(coach.failedCount, 0);
+  });
+  test(`${id}: модель изредка путает руку, занятие не прерывается`, () => {
+    const { coach, events } = showHand(id, "right", reps3, (_, frame) => 0.95); assert.equal(coach.reps.length, 3);
+    const c = new Coach(EXERCISES[id], { reps: 3, hold: 1, leg: "right" }, CONFIG); let p = 0, frame = 0, problems = 0;
+    for (const [s, target] of reps3) { const from = p, count = Math.round(s * FPS); for (let i = 1; i <= count; i += 1) { p = from + ((target - from) * i) / count; frame += 1; problems += c.update(frame / FPS, mannequinPoints(id, p, "right", { part: c.part }), 640, 480, frame % 12 < 2 ? -0.9 : 0.95).filter((e) => e.type === "problem").length; } }
+    assert.equal(c.reps.length, 3); assert.equal(problems, 0); assert.ok(!events.some((e) => e.type === "problem"));
+  });
+}
+test("рука неизвестна, например на странице без нового кода: считаем как раньше", () => { assert.equal(showHand("fist", "left", reps3, () => 0).coach.reps.length, 3); });
+test("плечо: движение другой рукой не засчитывается", () => {
+  for (const id of ["arm_side", "arm_back"]) for (const [leg, other] of [["left", "right"], ["right", "left"]]) {
+    const coach = new Coach(EXERCISES[id], { reps: 3, hold: 1, leg }, CONFIG); let p = 0, frame = 0;
+    for (const [s, target] of reps3) { const from = p, count = Math.round(s * FPS); for (let i = 1; i <= count; i += 1) { p = from + ((target - from) * i) / count; frame += 1; coach.update(frame / FPS, mannequinPoints(id, p, other), 640, 480); } }
+    assert.equal(coach.reps.length, 0, id); if (id === "arm_back") assert.equal(coach.problem, "otherSide");
+  }
+});

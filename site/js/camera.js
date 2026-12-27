@@ -20,7 +20,7 @@ async function readFile(name, onbytes) {
 }
 
 export class BodyCamera {
-  constructor(video) { this.video = video; this.models = {}; this.kind = "pose"; this.points = null; this.lastRun = 0; this.lastFrame = -1; this.sent = 0; this.fresh = false; this.busy = false; }
+  constructor(video) { this.video = video; this.models = {}; this.kind = "pose"; this.points = null; this.hand = 0; this.lastRun = 0; this.lastFrame = -1; this.sent = 0; this.fresh = false; this.busy = false; }
   get time() { return this.lastRun; }                              // когда снят последний кадр, мс
   get width() { return this.video.videoWidth; }
   get height() { return this.video.videoHeight; }
@@ -82,15 +82,16 @@ export class BodyCamera {
   }
 
   // Поток нашёл точки. Если он сломался посреди занятия, модель переезжает на главный поток
-  _answer({ type, kind, time, points, world }) {
+  _answer({ type, kind, time, points, world, hand }) {
     this.busy = false;
     if (type === "failed") { this.worker?.terminate(); this.worker = null; this.direct = true; this.models = {}; this.use(this.kind).catch(() => {}); return; }
     if (type !== "points" || kind !== this.kind || !this.stream) return;
-    this.lastRun = time; this._keep(points, world); this.fresh = true;
+    this.lastRun = time; this._keep(points, world, hand); this.fresh = true;
   }
 
-  _keep(points, world) {
-    this.points = points; this.world = world;
+  // hand: левая это рука или правая, решает модель. Камера отдаёт кадр не зеркальным и спереди, и сзади телефона (зеркало только на экране), поэтому переворачивать ответ не нужно
+  _keep(points, world, hand) {
+    this.points = points; this.world = world; this.hand = hand ? (hand.categoryName === "Right" ? hand.score : -hand.score) : 0;      // от -1 точно левая до 1 точно правая, 0 неизвестно
     if (this.kind === "hand" && this.points) this.points = this.points.map((p) => ({ ...p, visibility: 1 }));       // у кисти модель не говорит, насколько уверена в точке
   }
 
@@ -114,7 +115,7 @@ export class BodyCamera {
     }
     this.lastRun = now;
     const found = this.landmarker.detectForVideo(this.video, performance.now());
-    this._keep(found.landmarks[0] || null, found.worldLandmarks[0] || null);
+    this._keep(found.landmarks[0] || null, found.worldLandmarks[0] || null, found.handedness?.[0]?.[0]);
     return true;
   }
 

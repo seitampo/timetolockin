@@ -7,7 +7,7 @@
 // need       точки, которые не должны выходить за край кадра; sure: из них модель должна быть уверена в этих
 // turned     null, если человек повёрнут правильно, иначе что не так
 // bones      какие линии рисовать поверх картинки
-// seen, view что написать в списке «готов к началу»
+// seen, view что написать в списке «готов к началу»; sides: там же, какую руку показать, если камера умеет их различать
 import { FINGERS, HAND, armAnglesFront, armAnglesSide, armJoints, bodyAngles, distance, facing, frontness, handAngles, handJoints, nearSide, sideJoints } from "./geometry.js";
 import { words } from "./i18n.js";
 
@@ -47,6 +47,6 @@ export const BODIES = words({
       const palm = distance(j[0], j[9]);
       return palm < SMALL * Math.min(width, height) ? "far" : distance(j[5], j[17]) < EDGE_ON * palm ? "edgeOn" : null;
     },
-    seen: "Вижу всю кисть", view: "Ладонь смотрит в камеру",
+    seen: "Вижу всю кисть", view: "Ладонь смотрит в камеру", sides: { left: "Нужна левая рука", right: "Нужна правая рука" },
   },
 });

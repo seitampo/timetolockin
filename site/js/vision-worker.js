@@ -28,6 +28,6 @@ self.onmessage = async ({ data }) => {
   try {
     if (type === "load") { running[kind] = await load(data); self.postMessage({ type: "loaded", kind }); return; }
     const found = running[kind].detectForVideo(image, stamp());
-    self.postMessage({ type: "points", kind, time, points: found.landmarks[0] || null, world: found.worldLandmarks[0] || null });
+    self.postMessage({ type: "points", kind, time, points: found.landmarks[0] || null, world: found.worldLandmarks[0] || null, hand: found.handedness?.[0]?.[0] });
   } catch (error) { self.postMessage({ type: "failed", kind, text: String(error) }); } finally { image?.close(); }
 };

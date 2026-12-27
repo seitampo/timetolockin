@@ -38,8 +38,8 @@ export class Shooter {
   // Вызывается на каждом кадре
   tick(now) {
     if (!this.active || !this.camera.detect(now, CONFIG.detect.maxFps)) return;
-    const { points, width, height, kind } = this.camera;
-    this.link.send({ ...packFrame(now, points, width, height, kind), ...this.extra });
+    const { points, width, height, kind, hand } = this.camera;
+    this.link.send({ ...packFrame(now, points, width, height, kind, hand), ...this.extra });
     this._draw(width, height);
   }
 

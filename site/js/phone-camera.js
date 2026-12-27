@@ -51,7 +51,7 @@ export class PhoneCamera {
     }
     if (!this.fresh) return false;
     this.fresh = false;
-    Object.assign(this, { points: this.next.points, width: this.next.width, height: this.next.height });
+    Object.assign(this, { points: this.next.points, hand: this.next.hand, width: this.next.width, height: this.next.height });
     this._tick(this.next.time + this.offset);
     return true;
   }

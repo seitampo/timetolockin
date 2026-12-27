@@ -172,15 +172,15 @@ export class PhoneLink {
 // Кадр это время, размеры картинки и точки подряд, по три числа. У 33 точек тела третье число уверенность,
 // у 21 точки кисти глубина z: по ней видно согнутые пальцы. Всего около 600 байт.
 const POSE = 33, HAND = 21, round = (value, digits) => Math.round(value * digits) / digits;
-export function packFrame(time, points, width, height, kind = "pose") {
-  return { t: Math.round(time), w: width, h: height, k: kind, p: points ? points.flatMap((q) => [round(q.x, 1e4), round(q.y, 1e4), kind === "hand" ? round(q.z, 1e4) : round(q.visibility, 100)]) : null };
+export function packFrame(time, points, width, height, kind = "pose", hand = 0) {
+  return { ...(kind === "hand" ? { s: round(hand, 100) } : {}), t: Math.round(time), w: width, h: height, k: kind, p: points ? points.flatMap((q) => [round(q.x, 1e4), round(q.y, 1e4), kind === "hand" ? round(q.z, 1e4) : round(q.visibility, 100)]) : null };
 }
 // Возвращает null, если пришло что-то непонятное
 export function unpackFrame(packet) {
-  const { t, w, h, k, p } = packet || {}, count = k === "hand" ? HAND : POSE;
+  const { t, w, h, k, p, s } = packet || {}, count = k === "hand" ? HAND : POSE;
   if (![t, w, h].every((n) => Number.isFinite(n) && n >= 0) || !w || !h) return null;
   if (k !== "hand" && k !== "pose") return null;
   if (p === null) return { time: t, width: w, height: h, kind: k, points: null };
   if (!Array.isArray(p) || p.length !== count * 3 || !p.every(Number.isFinite)) return null;
-  return { time: t, width: w, height: h, kind: k, points: Array.from({ length: count }, (_, i) => ({ x: p[i * 3], y: p[i * 3 + 1], ...(k === "hand" ? { z: p[i * 3 + 2], visibility: 1 } : { visibility: p[i * 3 + 2] }) })) };
+  return { time: t, width: w, height: h, kind: k, hand: Math.abs(s) <= 1 ? s : 0, points: Array.from({ length: count }, (_, i) => ({ x: p[i * 3], y: p[i * 3 + 1], ...(k === "hand" ? { z: p[i * 3 + 2], visibility: 1 } : { visibility: p[i * 3 + 2] }) })) };
 }

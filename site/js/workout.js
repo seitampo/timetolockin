@@ -81,7 +81,7 @@ export function workoutFrame(dt, now) {
   if (work.stage === "rest") { source.detect(now); restFrame(dt); return; }
   if (work.practice) source.part = coach.part;
   if (source.detect(now, CONFIG.detect.maxFps)) {                      // на паузе тренер как будто никого не видит, поэтому счёт стоит
-    for (const event of coach.update(source.time / 1000, work.paused ? null : source.points, source.width, source.height)) {
+    for (const event of coach.update(source.time / 1000, work.paused ? null : source.points, source.width, source.height, source.hand)) {
       work.scene.onEvent(event); onCoachEvent(event);
     }
     drawPreview();
@@ -146,7 +146,7 @@ function updateHud(now) {
 
   if (work.cue && work.cue.until < now) work.cue = null;
   if (work.paused) { title = t`Пауза`; note = t`Вернись в исходное положение и нажми «Продолжить»`; }
-  else if (coach.phase !== "done" && coach.problem && (!getReady || coach.phase === "trial" || silent)) {
+  else if (coach.phase !== "done" && coach.problem && (!getReady || coach.phase === "trial" || silent || coach.wrongHand)) {
     [title, note] = problemText(coach, silent ? "silent" : coach.problem); tone = "warn";
     if (now - work.problemSaid > 8000) { work.problemSaid = now; Sound.say(title); }
   } else if (getReady) {

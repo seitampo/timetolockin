@@ -33,6 +33,7 @@ export class Coach {
     this.misses = 0; this.missRow = 0;   // недотянул до цели или мало подержал
     this.enough = false;         // попытки кончились раньше, чем повторы
     this.started = false;        // уже сказали «начали»
+    this.handed = 0;             // какая рука в кадре: от -1 левая до 1 правая, 0 пока не знаем
     this.away = false;           // пропадал из кадра во время повторов, исходное положение надо проверить заново
     this.holdTime = 0;
     this.checks = [];            // что не так с положением перед камерой
@@ -45,16 +46,19 @@ export class Coach {
   get part() { return this.exercise.parts ? this.reps.length % this.exercise.parts.length : 0; }   // какой палец сейчас работает
   get failedCount() { return Object.values(this.failed).reduce((a, b) => a + b, 0); }
   get mistake() { return this.attempt ? this.attempt.failed : null; }   // ошибка, из-за которой этот повтор уже не засчитают
+  get wrongHand() { return Boolean(this.body.sides) && this.handed * (this.leg === "left" ? -1 : 1) < -0.4; }   // в кадре не та рука, которую тренируем
   get holdProgress() { return this.mistake ? 0 : this.step === "back" ? 1 : Math.min(1, this.holdTime / this.holdSeconds); }
   get bestAngle() { return this.reps.length ? Math.round(median(this.reps.map((rep) => rep.peak))) : null; }
 
   // time в секундах, points это точки MediaPipe (33 тела или 21 кисти) или null, width и height это размер кадра.
-  // Возвращает события кадра: [{ type: "rep", ... }, ...]
-  update(time, points, width, height) {
+  // hand: левая это кисть или правая, от -1 до 1; 0, если неизвестно. Возвращает события кадра: [{ type: "rep", ... }, ...]
+  update(time, points, width, height, hand = 0) {
     const events = [], dt = this.time === null ? 0 : Math.min(0.5, time - this.time);
     this.time = time;
     if (this.phase === "done") return events;
 
+    // Один кадр модель может перепутать, поэтому верим среднему примерно за полсекунды. Рука ушла из кадра: следующую узнаём заново
+    this.handed = points ? this.handed + (hand - this.handed) * (1 - Math.exp(-dt / 0.3)) : 0;
     const seen = this._look(points, width, height);
     if (seen.problem) return this._onProblem(seen.problem, dt, events);
     this.badTime = 0; this.problem = null;
@@ -86,6 +90,7 @@ export class Coach {
     const turned = this.phase === "setup" ? body.turned(joints, this.face, { points, width, height, set: this.set, oneSide: ex.oneSide, leg: this.leg }) : null;
 
     if (this.phase === "setup") this.checks = this._checkList(!cut && !dim, !turned, ex.ready(angles), turned === "otherSide");
+    if (this.wrongHand) return { problem: this.leg === "left" ? "needLeft" : "needRight" };
     if (cut) return { problem: "edge" };
     if (dim) return { problem: "dim" };
     if (turned) return { problem: turned };
@@ -95,6 +100,7 @@ export class Coach {
   _checkList(visible, view, pose, otherSide) {
     return [
       { ok: visible, text: this.body.seen },
+      ...(this.body.sides ? [{ ok: visible && !this.wrongHand, text: this.body.sides[this.leg] }] : []),
       { ok: visible && view, text: otherSide ? this.body.other : this.body.view },
       { ok: visible && view && pose, text: this.exercise.pose },
     ];

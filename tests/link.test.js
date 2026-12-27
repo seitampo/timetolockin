@@ -19,7 +19,8 @@ test("кадр упаковывается и распаковывается, в�
 });
 test("кисть: 21 точка с глубиной доходит, кадр другой модели экран не принимает", () => {
   const hand = mannequinPoints("fist", 1, "right"), frame = unpackFrame(JSON.parse(JSON.stringify(packFrame(5, hand, 640, 480, "hand"))));
-  assert.equal(frame.points.length, 21); frame.points.forEach((q, i) => assert.ok(Math.abs(q.z - hand[i].z) < 1e-4 && q.visibility === 1));
+  assert.equal(frame.points.length, 21); frame.points.forEach((q, i) => assert.ok(Math.abs(q.z - hand[i].z) < 1e-4 && q.visibility === 1)); assert.equal(frame.hand, 0);
+  assert.equal(unpackFrame(packFrame(5, hand, 640, 480, "hand", -0.954)).hand, -0.95); for (const s of [5, "x", null, undefined]) assert.equal(unpackFrame({ ...packFrame(5, hand, 640, 480, "hand"), s }).hand ?? 0, 0);
   const c = camera(); c.kind = "hand"; c.receive(packFrame(100, points, 640, 480), 5000); c.detect(5050); assert.equal(c.points, null); assert.equal(c.ready, false);
   c.receive(packFrame(200, hand, 640, 480, "hand"), 5100); assert.ok(c.detect(5101)); assert.equal(c.points.length, 21);
 });
