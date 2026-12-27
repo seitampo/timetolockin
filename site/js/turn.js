@@ -46,7 +46,7 @@ export class Turn {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     // Пружина: камера разгоняется, чуть проскакивает и встаёт на место
     const phone = this.box.clientWidth < this.box.clientHeight * 1.2, goal = this.to * (phone ? 36 : 45) + this.lean * 5;      // на узком экране встаём так, чтобы герой был посередине
-    if (STILL) { this.yaw = goal; this.speed = 0; } else for (let i = 0; i < 4; i += 1) { this.speed += ((goal - this.yaw) * 34 - this.speed * 9) * (dt / 4); this.yaw += this.speed * (dt / 4); }
+    if (STILL) { this.yaw = goal; this.speed = 0; } else for (let i = 0; i < 4; i += 1) { this.speed += ((goal - this.yaw) * 24 - this.speed * 7.4) * (dt / 4); this.yaw += this.speed * (dt / 4); }
     this.near += ((this.to ? 1 : 0) - this.near) * Math.min(1, dt * 3);
     this.draw(now);
   };

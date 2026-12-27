@@ -25,9 +25,9 @@ export function openHome() {
 
 // В серьёзном режиме вместо героя список: что сегодня делать
 function todayList(player, items) {
-  const both = player[AREAS[player.area].side] === "both";
-  return el("ul", { class: "scene today", "aria-label": t`Упражнения на сегодня` }, items.map(({ exercise, leg, reps, hold }) => el("li", {}, picture(exercise),
-    el("div", {}, el("b", {}, EXERCISES[exercise].name), both && EXERCISES[exercise].oneSide ? el("span", {}, sideName(exercise, leg)) : null, el("span", {}, t`${plural(reps, t`раз`, t`раза`, t`раз`)}, держать ${hold} с`)))));
+  const both = player[AREAS[player.area].side] === "both", once = items.filter((item, i) => items.findIndex(({ exercise }) => exercise === item.exercise) === i);
+  return el("ul", { class: "scene today", "aria-label": t`Упражнения на сегодня` }, once.map(({ exercise, reps, hold }) => el("li", {}, picture(exercise),
+    el("div", {}, el("b", {}, EXERCISES[exercise].name), both && EXERCISES[exercise].oneSide ? el("span", {}, `${sideName(exercise, "right")}, ${sideName(exercise, "left")}`) : null, el("span", {}, t`${plural(reps, t`раз`, t`раза`, t`раз`)}, держать ${hold} с`)))));
 }
 
 // Дни этой недели с понедельника: занятие, отдых из-за боли или пусто

@@ -12,7 +12,7 @@ const KEY = "vzlet-lang", LANGS = ["ru", "en"];
 
 // Язык берём из адреса (?lang=ru), иначе тот, что был в прошлый раз, иначе английский
 function pick() {
-  if (typeof location === "undefined") return "ru";                    // тесты идут без браузера
+  if (typeof document === "undefined") return "ru";                    // тесты идут без браузера
   const only = document.documentElement.dataset.only;                   // страница есть только на одном языке: съёмка, проба игр
   if (only) return only;
   const asked = new URLSearchParams(location.search).get("lang");
