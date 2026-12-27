@@ -26,12 +26,12 @@ function saved() {
   return outfit;
 }
 // player: чей дневник решает, какие вещи открыты. Без него на герое только начальные.
-// guest: наряд, который прислал телефон. Дневник остался там, поэтому проверяем только, что такие вещи бывают. Переоделся на экране: onguest скажет телефону
+// guest: наряд, который прислал телефон. Дневник остался там, поэтому проверяем только, что такие вещи бывают.
 export const Outfit = {
-  chosen: saved(), player: null, guest: null, onguest: () => {},
+  chosen: saved(), player: null, guest: null,
   can(slot, item) { return item === first()[slot] || (this.player !== null && !daysUntil(this.player, item)); },
   get now() { const { guest, chosen } = this; return Object.fromEntries(SLOTS.map(({ id, items }) => [id, guest ? (items.some(([item]) => item === guest[id]) ? guest[id] : items[0][0]) : this.can(id, chosen[id]) ? chosen[id] : items[0][0]])); },
-  wear(slot, item) { if (!this.can(slot, item)) return; if (this.guest) { this.guest[slot] = item; this.onguest(); return; } this.chosen[slot] = item; try { localStorage.setItem(KEY, JSON.stringify(this.chosen)); } catch { /* память браузера закрыта: наряд до перезагрузки */ } },
+  wear(slot, item) { if (!this.can(slot, item)) return; this.chosen[slot] = item; try { localStorage.setItem(KEY, JSON.stringify(this.chosen)); } catch { /* память браузера закрыта: наряд до перезагрузки */ } },
 };
 
 const EDGE = SCALE < 1 ? 2048 : 4096;                                                                    // наибольшая сторона холста с кадрами

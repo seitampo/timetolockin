@@ -22,10 +22,10 @@ export const picture = async (name) => createImageBitmap(await download(name));
 // Пустые края прозрачной картинки в памяти не держим. Луч мягкий, поэтому телевизору хватает половины его точек
 async function cropped(name) {
   const cut = CUT[name]; if (!cut) return picture(`${name}.webp`);
-  const [x, y, w, h] = place(cut), size = TV && name.startsWith("beam") ? { resizeWidth: w >> 1, resizeHeight: h >> 1, resizeQuality: "medium" } : undefined;
+  const [x, y, w, h] = inside(cut), size = TV && name.startsWith("beam") ? { resizeWidth: w >> 1, resizeHeight: h >> 1, resizeQuality: "medium" } : undefined;
   return createImageBitmap(await download(`${name}.webp`), x, y, w, h, ...(size ? [size] : []));
 }
-const place = ([, , ...box]) => box.map((v) => Math.floor(v * SCALE));                 // в точках скачанной картинки
+const inside = ([, , ...box]) => box.map((v) => Math.floor(v * SCALE));                 // в точках скачанной картинки
 export const number = (i) => String(i).padStart(2, "0");
 // Много картинок в одном файле: сколько их, длина каждой, потом сами картинки (tools/scenes/reel.py и pack.py)
 export async function unpack(name) {
@@ -67,7 +67,7 @@ export class Frames {
   parts(name, i) {
     if (this.dressed.has(name)) return this.worn.get(name + number(i));
     const image = this.images[name][i], cut = CUT[name + number(i)]; if (!cut) return [[image, 0, 0, image.width, image.height, 0, 0, 1, 1]];
-    const [x, y, w, h] = place(cut), W = Math.round(cut[0] * SCALE), H = Math.round(cut[1] * SCALE); return [[image, 0, 0, image.width, image.height, x / W, y / H, w / W, h / H]];
+    const [x, y, w, h] = inside(cut), W = Math.round(cut[0] * SCALE), H = Math.round(cut[1] * SCALE); return [[image, 0, 0, image.width, image.height, x / W, y / H, w / W, h / H]];
   }
   put(ctx, name, i, x, y, w, h) {
     for (const [image, sx, sy, sw, sh, left, top, wide, high, under = 0] of this.parts(name, i)) {
@@ -185,11 +185,13 @@ export class Reel {
 }
 
 // Картинка закрывает весь экран. Если экран узкий, края обрезаются, а место focus (доля ширины) остаётся видно.
+// place: где сцена лежит на холсте.
 // side: сколько запасной картинки нарисовано слева и справа от сцены. На широком окне видно её, а верх и низ не срезаются
+export const place = { left: 0, top: 0, k: 1 };
 export function cover(ctx, w, h, focus, side = 0) {
   const k = Math.max(w / (W + 2 * side), h / H), left = Math.min(side * k, Math.max(w - (W + side) * k, w / 2 - focus * W * k));
   ctx.imageSmoothingQuality = k * ctx.canvas.width / w < (TV ? 1 : 1.4) * SCALE ? "medium" : "low";       // уменьшать надо аккуратно, а почти один к одному хватает простого и быстрого. Старый браузер телевизора на medium рисовал 5 кадров в секунду вместо 60
-  ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
+  Object.assign(place, { left, top: (h - H * k) / 2, k }); ctx.translate(left, place.top); ctx.scale(k, k);
 }
 
 // Видеокарта не успевает: один раз снижаем чёткость холста, плавность важнее. 90 кадров подряд в среднем дольше 24 мс
