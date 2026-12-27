@@ -3,15 +3,19 @@
 import { t } from "../js/i18n.js";
 import { Confetti, Frames, H, W, cover, dim, fading, loading, near, pace, preparing, reach } from "./frames.js";
 import { BOX, TIPS } from "./tips.js";
+import { TV } from "../js/device.js";
 import { Dresser } from "./wear.js";
 
-const frames = new Frames({ bg: 1, sidle: 12, pull: 28, hold: 8, whip: 18, serr: 8, joy: 14, door: 20, foam: 8, burst: 12, item: 10, fr: 1, shade: 1, hook: 1 }, new Dresser("fishing"), ["sidle", "pull", "hold", "whip", "serr", "joy"]);
+const LAST = { joy: 14, door: 20 };                                      // холодильник в конце. Телевизору мало памяти, поэтому он готовит эти кадры только к последним повторам
+const frames = new Frames({ bg: 1, sidle: 12, pull: 28, hold: 8, whip: 18, serr: 8, ...(TV ? {} : LAST), foam: 8, burst: 12, item: 10, fr: 1, shade: 1, hook: 1 }, new Dresser("fishing"), ["sidle", "pull", "hold", "whip", "serr", "joy", "door"]);
+const ending = TV ? new Frames(LAST, new Dresser("fishing"), ["joy", "door"]) : frames;
 const { hero: HERO, joy: JOY, door: DOOR, foam: FOAM } = BOX;            // где на сцене лежат вырезанные куски
 // Точка мира Blender на картинке: x вправо, z вверх, y в глубину. Камера стоит в (-1.4, -20, 2.3)
 const unit = (y) => W * 1.2778 / (20 + y);                               // сколько точек картинки в одной единице мира
 const place = (x, z, y = -1.5) => [W / 2 + (x + 1.4) * unit(y), H / 2 - (z - 2.3) * unit(y) - 0.055 * W];
 const SIDE = 160;                                                       // фон шире сцены на столько с каждой стороны: окно браузера бывает очень широким
 const wave = (x) => 0.11 * Math.sin(x * 0.7 - 0.6) + 0.06 * Math.sin(x * 1.7 + 2.16) + 0.03 * Math.sin(x * 3.1 - 4.08);      // край воды у стекла
+const working = (coach) => coach?.phase === "work";
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), clamp = (t) => Math.max(0, Math.min(1, t)), soft = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 const FLOOR = 0.955, CRATE = -1.95, BITE = [2, 0.1], TOP = [CRATE, 3.5];  // настил причала, ящик, где улов выходит из воды, где отцепляется
@@ -22,9 +26,9 @@ const HANG = 0.75, DROP = 0.95, LAND = 1.25, FRIDGE = { hang: 1, drop: 1.05, lan
 function shore(ctx, y) { ctx.beginPath(); for (let i = -12; i <= 9; i += 0.25) ctx.lineTo(...place(i, wave(i) - 0.05, -2.43)); ctx.lineTo(W + 250, y); ctx.lineTo(-250, y); ctx.clip(); }
 
 export class FishingGame {
-  static fetch() { return frames.fetch(); }
+  static fetch() { return Promise.all([frames.fetch(), ending.fetch()]); }
   static load() { return frames.load(); }
-  static free() { frames.free(); }
+  static free() { frames.free(); ending.free(); }
   constructor() { this.time = 0; this.pull = 0; this.shade = 1; this.whip = null; this.fly = null; this.crate = []; this.sad = 0; this.slack = 0; this.rest = 0; this.confetti = new Confetti(); this.world = {}; frames.load(); }
 
   ownPrep = true;                                                        // подготовку показываем сами, поверх сцены
@@ -41,10 +45,10 @@ export class FishingGame {
 
   draw(ctx, w, h, dt, coach) {
     if (!frames.ready) { frames.load(); loading(ctx, w, h); return; }
-    this.time += dt; pace.tick(dt);
-    const working = coach && coach.phase === "work", tight = working && (coach.step === "hold" || (coach.step === "back" && coach.attempt?.hit));   // тянем, пока улов не вынырнул
-    const fridge = this.fly?.fridge ? this.fly.t : 0, stands = fridge > FRIDGE.land, big = coach && coach.repsDone === coach.targetReps - 1 ? 1.3 : 1;
-    if (this.whip === null || (working && coach.step === "up" && this.whip > 0.7)) { this.whip = null; this.pull = near(this.pull, tight ? 1 : reach(coach, this.time), dt, 12); }
+    this.time += dt; pace.tick(dt); if (working(coach) && coach.repsDone >= coach.targetReps - 2) ending.load();
+    const works = working(coach), tight = works && (coach.step === "hold" || (coach.step === "back" && coach.attempt?.hit));   // тянем, пока улов не вынырнул
+    const fridge = this.fly?.fridge ? this.fly.t : 0, stands = fridge > FRIDGE.land && ending.ready, big = coach && coach.repsDone === coach.targetReps - 1 ? 1.3 : 1;
+    if (this.whip === null || (works && coach.step === "up" && this.whip > 0.7)) { this.whip = null; this.pull = near(this.pull, tight ? 1 : reach(coach, this.time), dt, 12); }
     this.sad = near(this.sad, coach?.mistake ? 1 : 0, dt, 9); this.slack = coach?.mistake ? Math.min(7, this.slack + dt * 22) : this.sad < 0.05 ? 0 : this.slack;
     if (this.fly) this.fly.t += dt;
     if (!this.fly || (!this.fly.fridge && this.fly.t > DROP)) this.shade = near(this.shade, 1, dt, 3);
@@ -54,7 +58,7 @@ export class FishingGame {
     frames.draw(ctx, "bg", 0, [-SIDE, 0, W + 2 * SIDE, H]);
     this.fishes(ctx);
     const tip = this.hero(ctx, dt, tight, stands);
-    if (!coach || (working && coach.repsDone === 0 && !coach.mistake) || preparing(coach)) this.dream(ctx, 1 - clamp((this.pull - 0.1) * 6));
+    if (!coach || (works && coach.repsDone === 0 && !coach.mistake) || preparing(coach)) this.dream(ctx, 1 - clamp((this.pull - 0.1) * 6));
     this.water(ctx, big);
     this.line(ctx, tip);
     this.box(ctx);
@@ -66,7 +70,7 @@ export class FishingGame {
 
   // Герой с удочкой. Возвращает, где сейчас кончик удочки
   hero(ctx, dt, tight, stands) {
-    const show = (name, position, options) => { frames.draw(ctx, name === "idle" || name === "err" ? `s${name}` : name, position, name === "joy" ? JOY : HERO, options); const list = TIPS[name], [x, y] = list[Math.round(options?.loop ? position % list.length : position) % list.length]; return [x * W, y * H]; };
+    const show = (name, position, options) => { (name === "joy" ? ending : frames).draw(ctx, name === "idle" || name === "err" ? `s${name}` : name, position, name === "joy" ? JOY : HERO, options); const list = TIPS[name], [x, y] = list[Math.round(options?.loop ? position % list.length : position) % list.length]; return [x * W, y * H]; };
     if (stands) return show("joy", this.time * 15, { loop: true });
     if (this.whip !== null) { this.whip += dt / 0.95; const at = Math.min(1, this.whip) * 17; if (this.whip >= 1) { this.whip = null; this.rest = 0; } return show("whip", at); }
     let tip; const alpha = fading(this.sad);
@@ -131,9 +135,9 @@ export class FishingGame {
       this.held = [x, y - size * 0.3]; ctx.save(); shore(ctx, -H); this.sprite(ctx, frames.images.item[item], [x, y], size, swing); ctx.restore();                 // выходит из-под воды
       return;
     }
-    if (t > FRIDGE.land) {
+    if (t > FRIDGE.land && ending.ready) {
       const open = (t - FRIDGE.open) / 0.75, dust = (t - FRIDGE.land) / 0.6;
-      frames.draw(ctx, "door", open < 1 ? clamp(open) * 11 : 12 + ((t - FRIDGE.open) * 10) % 8, DOOR);
+      ending.draw(ctx, "door", open < 1 ? clamp(open) * 11 : 12 + ((t - FRIDGE.open) * 10) % 8, DOOR);
       if (dust < 1) for (let i = 0; i < 12; i += 1) { const side = i % 2 ? 1 : -1, [x, y] = place(side * (0.95 + (0.3 + 0.12 * i) * dust ** 0.5), FLOOR + 0.12 + 0.25 * dust * ((i * 0.37) % 1), -1); ctx.fillStyle = "#fff6e8"; ctx.globalAlpha = 1 - dust; ctx.beginPath(); ctx.arc(x, y, (7 + (i * 5) % 9) * (1 - 0.4 * dust), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
       return;
     }
