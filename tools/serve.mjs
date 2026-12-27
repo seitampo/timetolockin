@@ -24,7 +24,7 @@ const screens = new Map(), wants = new Map(), news = new Map();   // wants: чт
 function link(request, response, url) {
   const code = url.searchParams.get("code"), json = (status, data) => response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(data));
   if (url.pathname === "/link/info") return phoneUrl() ? json(200, { url: phoneUrl() }) : json(404, {});
-  if (!/^\d{6}$/.test(code || "")) return json(400, {});
+  if (!/^(\d{6}|[0-9a-f]{32})$/.test(code || "")) return json(400, {});
   if (url.pathname === "/link/want" && request.method === "POST") { wants.set(code, url.searchParams.get("kind") === "hand" ? "hand" : "pose"); return json(200, {}); }
   if (url.pathname === "/link/listen") {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }); response.write(":\n\n");
@@ -35,7 +35,7 @@ function link(request, response, url) {
   }
   if (["/link/send", "/link/say"].includes(url.pathname) && request.method === "POST") {
     let body = "";
-    request.on("data", (part) => { body += part; if (body.length > 10000) request.destroy(); });
+    request.on("data", (part) => { body += part; if (body.length > 20000) request.destroy(); });
     request.on("end", () => {
       const list = screens.get(code) || new Set();
       if (url.pathname === "/link/say") { try { if (list.size) news.set(code, JSON.parse(body)); } catch { /* испорченное сообщение пропускаем */ } return json(200, {}); }

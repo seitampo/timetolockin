@@ -15,14 +15,14 @@ function overview(exercise) {
   const player = Store.player, sessions = player.sessions.filter((s) => repsIn(s) > 0), area = areaOf(exercise), days = daysThisWeek(player), row = streak(player);
   const top = el("div", { class: "title" }, heading(t`Прогресс`), areaTabs(EXERCISES[exercise].area, (key) => overview(AREAS[key].order[0])));
   if (!sessions.length) return show("progress", "progress", top, el("div", { class: "empty" }, el("div", { class: "pic win", "aria-hidden": "true" }), el("div", {}, el("p", { class: "lead" }, t`После первого занятия здесь появятся дни, повторы и боль.`),
-    button(t`Посмотреть пример за месяц`, () => render(examplePlayer(), exercise), "primary"), button(t`Загрузить копию дневника`, importBackup, "line"))));
+    player === Store.guest ? null : [button(t`Посмотреть пример за месяц`, () => render(examplePlayer(), exercise), "primary"), button(t`Загрузить копию дневника`, importBackup, "line")])));
 
   show("progress", "progress", top, el("div", { class: "columns" },
     el("section", {}, el("p", { class: "thisWeek" }, el("b", {}, String(days)), plural(days, t`день с занятиями на этой неделе`, t`дня с занятиями на этой неделе`, t`дней с занятиями на этой неделе`).replace(/^\d+ /, "")), weekStrip(player, Dates.key()),
       el("p", { class: "streak" }, row ? t`${plural(row, t`день`, t`дня`, t`дней`)} подряд. Один пропуск серию не сбивает.` : t`Серия начнётся с первого занятия.`), painNow(inArea(sessions, area)), nextCard(player)),
     el("section", {}, el("h2", {}, t`Попытки без ошибки`), bars(clean(sessions, exercise)[0]),
       choice(t`Упражнение`, area.order.map((id) => [id, EXERCISES[id].name]), exercise, overview))),
-  button([t`Все занятия`, icon("right")], () => render(player, exercise), "all"));
+  player === Store.guest ? el("p", { class: "small all" }, t`Все занятия и ответы про боль есть только на телефоне.`) : button([t`Все занятия`, icon("right")], () => render(player, exercise), "all"));
 }
 
 const inArea = (sessions, area) => sessions.filter((s) => s.items.some((i) => areaOf(i.exercise) === area));   // колено и плечо болят по-разному

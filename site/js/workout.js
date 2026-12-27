@@ -37,7 +37,7 @@ export async function startWorkout({ practice, view, pain, only = null, job = nu
     session: { day: Dates.key(now), time: now.toTimeString().slice(0, 5), view, painBefore: pain, painAfter: null, stopped: false, points: 0, items: [] },
   };
   Sound.muted = Store.data.muted; Sound.unlock(); Awake.on();
-  Outfit.player = player; Outfit.guest = job?.look ?? null;                              // занятие с телефона: герой в наряде хозяина телефона
+  Outfit.player = player; Outfit.guest = job?.look ?? Store.guest?.look ?? null;                              // занятие с телефона: герой в наряде хозяина телефона
   if (view === "game") work.plan.reduce((before, { exercise }) => before.then(() => GAMES[exercise].fetch?.()), Promise.resolve());   // картинки игр качаем по порядку, пока включается камера
   const bar = el("i");
   const linked = phone && !Phone.silent();                                              // телефон уже на связи с прошлого раза
@@ -265,7 +265,7 @@ export function finishWorkout(stoppedByPain, notice = null) {
   openResult(session, { practice, finished, notice });
 }
 
-function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Outfit.guest = null; keepOnly(null); Sound.hush(); Awake.off(); showPause(false); }
+function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Outfit.guest = Store.guest?.look ?? null; keepOnly(null); Sound.hush(); Awake.off(); showPause(false); }
 export function stopQuietly() { closeWorkout(); go.home(); }
 
 export function showMute() {

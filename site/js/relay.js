@@ -5,6 +5,7 @@
 // Как получается общий секрет: у экрана и у телефона есть по паре ключей. Открытыми половинками они обмениваются,
 // и каждый из своей закрытой половинки и чужой открытой вычисляет один и тот же ключ (ECDH). Кто просто читает сообщения
 // на сервере, ключ не узнает. От того, кто подменит сами открытые половинки, это не защищает: для точек тела мы сочли это приемлемым.
+// Если телефон и экран уже знакомы, у них есть общая тайна (link.js), и к ключу подмешивается она. Тогда подмена тоже не поможет.
 
 const text = new TextEncoder(), CURVE = { name: "ECDH", namedCurve: "P-256" }, PUBLIC = 65, IV = 12;   // длина открытого ключа и случайной добавки в байтах
 
@@ -55,11 +56,19 @@ class Channel {
 
 // ---------- шифрование ----------
 export async function keyPair() {
-  const pair = await crypto.subtle.generateKey(CURVE, false, ["deriveKey"]);
+  const pair = await crypto.subtle.generateKey(CURVE, false, ["deriveKey", "deriveBits"]);
   return { secret: pair.privateKey, open: new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)) };
 }
-export async function sharedKey(secret, open) {
+// Короткий отпечаток строки: по нему саму строку не восстановить
+export async function digest(words) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", text.encode(words))).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+export async function sharedKey(secret, open, pact = null) {
   const other = await crypto.subtle.importKey("raw", open, CURVE, false, []);
+  if (pact) {
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: other }, secret, 256));
+    return crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", join(bits, text.encode(pact))), "AES-GCM", false, ["encrypt", "decrypt"]);
+  }
   return crypto.subtle.deriveKey({ name: "ECDH", public: other }, secret, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 export async function seal(key, open, packet) {
@@ -75,7 +84,8 @@ const topic = (code, side) => `vzlet/${code}/${side}`;
 
 // Экран каждые две секунды объявляет свой открытый ключ и что искать на картинке (последний байт), и расшифровывает то, что шлёт телефон
 export class RelayScreen {
-  constructor(url, code, onpacket) { this.url = url; this.code = code; this.onpacket = onpacket; this.keys = new Map(); this.kind = "pose"; }
+  // code: адрес, по которому нас ищут. pact: общая тайна знакомых устройств или null. admit(метка телефона): пускать ли новый телефон
+  constructor(url, code, onpacket, { pact = null, admit = () => true } = {}) { Object.assign(this, { url, code, onpacket, pact, admit, known: new Set(), current: null, key: null, kind: "pose" }); }
   want(kind) { this.kind = kind; if (this.announce) this.announce(); }
   async open() {
     this.pair = await keyPair();
@@ -86,18 +96,24 @@ export class RelayScreen {
   }
   // Новости занятия: шифруем тем же ключом, прочитать их может только подключённый телефон
   async say(news) {
-    if (this.current) this.channel.send(topic(this.code, "screen"), await seal(await this.keys.get(this.current), this.pair.open, news));
+    if (this.current) this.channel.send(topic(this.code, "screen"), await seal(this.key, this.pair.open, news));
   }
   async _receive(message) {
     const phone = String(message.slice(0, PUBLIC));
-    if (!this.keys.has(phone)) { this.keys.set(phone, sharedKey(this.pair.secret, message.slice(0, PUBLIC))); this.current = phone; }
-    if (phone === this.current) this.onpacket(await unseal(await this.keys.get(phone), message));                 // слушаем только последний подключённый телефон
+    if (phone !== this.current) {
+      if (this.known.has(phone)) return;                                        // его уже сменил другой телефон: слушаем только последний
+      const key = await sharedKey(this.pair.secret, message.slice(0, PUBLIC), this.pact), packet = await unseal(key, message);
+      if (this.known.has(phone) || !this.admit(packet.me)) return;
+      this.known.add(phone); this.current = phone; this.key = key;
+      return this.onpacket(packet);
+    }
+    this.onpacket(await unseal(this.key, message));
   }
 }
 
 // Телефон ждёт ключ экрана и потом шлёт ему зашифрованные кадры
 export class RelayPhone {
-  constructor(url, code, onwant, onnews) { this.url = url; this.code = code; this.onwant = onwant; this.onnews = onnews; this.heard = -Infinity; this.last = 0; this._start(); }
+  constructor(url, code, onwant, onnews, pact = null) { this.url = url; this.code = code; this.onwant = onwant; this.onnews = onnews; this.pact = pact; this.heard = -Infinity; this.last = 0; this._start(); }
   async _start() {
     this.pair = await keyPair();
     if (this.closed) return;
@@ -105,7 +121,7 @@ export class RelayPhone {
       if (message.length > PUBLIC + IV) { if (this.key && String(message.slice(0, PUBLIC)) === this.screen) this.onnews(await unseal(this.key, message).catch(() => null)); return; }   // не расшифровалось: это не нам
       if (message.length !== PUBLIC + 1) return;
       const open = message.slice(0, PUBLIC);
-      if (String(open) !== this.screen) { this.screen = String(open); this.key = await sharedKey(this.pair.secret, open); }
+      if (String(open) !== this.screen) { this.screen = String(open); this.key = await sharedKey(this.pair.secret, open, this.pact); }
       this.heard = performance.now(); this.onwant(message[PUBLIC] ? "hand" : "pose");
     });
   }

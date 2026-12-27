@@ -76,7 +76,8 @@ test("код с экрана: наш принимаем, камеру и дом�
   assert.deepEqual(readCode("https://192.168.0.5:8443/?lang=ru#482915"), { url: "https://192.168.0.5:8443/?lang=ru#482915" });
   for (const bad of ["", "48291", "4829155", "https://evil.com/#482915", "https://192.168.0.5.evil.com/#482915", "http://192.168.0.5/#482915", "javascript:alert(1)#482915", `${CONFIG.site}#abc`]) assert.equal(readCode(bad), null, bad);
 });
-test("через чужой сервер: кадр доходит до экрана, новости занятия до телефона", async (context) => {
+// Сервер MQTT в памяти: кто на какую тему подписан. until ждёт, пока случится нужное
+function server(context) {
   const rooms = new Map(), sent = [];                                    // сервер MQTT в памяти: кто на какую тему подписан
   class Socket {
     bufferedAmount = 0;
@@ -91,10 +92,25 @@ test("через чужой сервер: кадр доходит до экра�
   }
   context.mock.timers.enable({ apis: ["setInterval"] }); const real = globalThis.WebSocket; globalThis.WebSocket = Socket; context.after(() => { globalThis.WebSocket = real; });
   const until = async (ready) => { for (let i = 0; i < 200 && !ready(); i += 1) { context.mock.timers.tick(100); await new Promise((r) => { setTimeout(r, 2); }); } assert.ok(ready()); };
+  return { sent, until };
+}
+test("через чужой сервер: кадр доходит до экрана, новости занятия до телефона", async (context) => {
+  const { sent, until } = server(context);
   const packets = [], news = [], screen = new RelayScreen("wss://test", "482915", (p) => packets.push(p)); screen.open();
   await until(() => screen.channel?.ready);
   const phone = new RelayPhone("wss://test", "482915", () => {}, (n) => news.push(n)); await until(() => phone.ready);
   await phone.send({ t: 100, job: "занятие" }); await until(() => packets.length); assert.deepEqual(packets[0], { t: 100, job: "занятие" });
   await screen.say({ stage: "work", title: "secret" }); await until(() => news.length); assert.deepEqual(news[0], { stage: "work", title: "secret" });
   assert.ok(!sent.some((text) => text.includes("secret"))); phone.close();
+});
+test("знакомые телефон и экран: без общей тайны не войти, новый телефон сменяет старый, занятый экран чужого не пускает", async (context) => {
+  const { until } = server(context), packets = [], news = { a: [], b: [] }; let guest = null, busy = false;
+  const screen = new RelayScreen("wss://test", "home", (p) => packets.push(p.me), { pact: "тайна", admit: (me) => { if (busy && me !== guest) return false; guest = me; return true; } }); screen.open(); await until(() => screen.channel?.ready);
+  const phone = async (pact, name) => { const one = new RelayPhone("wss://test", "home", () => {}, (n) => n && news[name]?.push(n), pact); await until(() => one.ready); return one; };
+  const stranger = await phone(null, "x"); await stranger.send({ t: 100, me: "x" }); await until(() => true); await new Promise((r) => { setTimeout(r, 30); }); assert.deepEqual(packets, []); stranger.close();
+  const a = await phone("тайна", "a"); await a.send({ t: 100, me: "a" }); await until(() => packets.length === 1); await screen.say({ n: 1 }); await until(() => news.a.length === 1);
+  const b = await phone("тайна", "b"); busy = true; await b.send({ t: 100, me: "b" }); await new Promise((r) => { setTimeout(r, 30); }); assert.deepEqual(packets, ["a"]);
+  busy = false; await b.send({ t: 200, me: "b" }); await until(() => packets.length === 2); await screen.say({ n: 2 }); await until(() => news.b.length === 1);
+  await a.send({ t: 200, me: "a" }); await new Promise((r) => { setTimeout(r, 30); }); assert.deepEqual(packets, ["a", "b"]); assert.equal(news.a.length, 1);      // старый телефон больше не слышим и он нас тоже
+  a.close(); b.close();
 });

@@ -15,11 +15,13 @@ export class Shooter {
   }
 
   // kind: что искать на картинке, "pose" тело или "hand" кисть. Потом это решает большой экран
-  async start(code, kind, onprogress) {
+  // where: шесть цифр с экрана или готовая связь меню (pair.js)
+  async start(where, kind, onprogress) {
     this.kind = kind;
     try { await this.camera.start(onprogress, kind, this.facing); } catch (error) { this.camera.stop(); throw error; }
     this.active = true; Awake.on();
-    this.link = new PhoneLink(code, { onstate: this.onchange, onwant: (next) => this._want(next), onnews: this.onnews, stream: this.camera.stream });
+    if (typeof where !== "string") { this.shared = where; where.join(this); this.link = where.link; this.link.show(this.camera.stream); return; }
+    this.link = new PhoneLink({ code: where }, { onstate: this.onchange, onwant: (next) => this._want(next), onnews: this.onnews, stream: this.camera.stream });
   }
 
   get connected() { return Boolean(this.link?.ready); }
@@ -54,5 +56,5 @@ export class Shooter {
     ctx.stroke();
   }
 
-  stop() { this.active = false; this.extra = {}; this.link?.close(); this.link = null; this.camera.stop(); Awake.off(); }
+  stop() { this.active = false; this.extra = {}; this.camera.stop(); Awake.off(); if (this.shared) this.shared.part(this); else this.link?.close(); this.link = this.shared = null; }
 }

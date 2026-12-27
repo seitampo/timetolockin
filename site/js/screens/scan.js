@@ -3,10 +3,11 @@ import { t } from "../i18n.js";
 import { CAMERA_ERRORS } from "../problems.js";
 import { CONFIG } from "../config.js";
 import { readCode } from "../link.js";
+import { Pair } from "../pair.js";
 import { $, button, el, go, heading, icon, show, view } from "../dom.js";
 
-// oncode(код): что делать дальше. onalone: заниматься без большого экрана
-export function openScan({ oncode = (code) => go.pain({ view: view(), code }), onalone = () => go.pain({ view: view() }) } = {}) {
+// oncode(код): что делать дальше. onalone: заниматься без большого экрана. onclose: закрыли крестиком
+export function openScan({ oncode = (code) => { Pair.connect({ code }); go.home(); }, onalone = () => go.pain({ view: view() }), onclose = go.home } = {}) {
   const video = el("video", { playsinline: true, muted: true, "aria-label": t`Что видит камера` }), message = el("p", { role: "status" });
   const input = el("input", { id: "digits", inputmode: "numeric", autocomplete: "off", maxlength: "7", placeholder: "000 000", oninput: () => { const found = readCode(input.value); if (found) use(found); else message.textContent = ""; } });
   const typing = el("div", { class: "typing", hidden: true }, el("label", { for: "digits" }, t`Шесть цифр под QR-кодом`), input);
@@ -17,7 +18,7 @@ export function openScan({ oncode = (code) => go.pain({ view: view(), code }), o
   function use({ code, url }) { close(); if (url) { location.href = url; return; } oncode(code); }
 
   show("scan", null, video, el("div", { class: "aim", "aria-hidden": "true" }),
-    el("div", { class: "over" }, button(icon("close"), () => leave(go.home), "round", { "aria-label": t`Закрыть` }), heading(t`Наведи на код на большом экране`), message),
+    el("div", { class: "over" }, button(icon("close"), () => leave(onclose), "round", { "aria-label": t`Закрыть` }), heading(t`Наведи на код на большом экране`), message),
     el("div", { class: "sheetUp" }, el("p", {}, t`Открой на ноутбуке или телевизоре `, el("b", {}, CONFIG.site.replace("https://", "").replace(/\/$/, "")), t` и нажми «Показать QR для телефона»`), typing, byHand, button([icon("phone"), t`Заниматься без экрана`], () => leave(onalone), "line")));
 
   look().catch((error) => { if (!closed) { message.textContent = CAMERA_ERRORS[error.name] || t`Камера не запустилась: ${error.message || error}`; byHand.click(); } });

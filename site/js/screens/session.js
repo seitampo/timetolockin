@@ -4,6 +4,7 @@ import { CONFIG } from "../config.js";
 import { AREAS, EXERCISES, areaOf, sideName } from "../exercises.js";
 import { Dates, Store, daysThisWeek, failsIn, repsIn, todayPlan } from "../storage.js";
 import { HANDHELD, button, el, go, heading, icon, page, panel, plural, show } from "../dom.js";
+import { Pair } from "../pair.js";
 import { prizeFor } from "../wardrobe.js";
 import { prizeCard } from "./wardrobe.js";
 
@@ -14,8 +15,8 @@ function painScale(label, onpick) {
 }
 function addRest(player, day) { if (!player.restDays.includes(day)) player.restDays.push(day); Store.save(); }
 
-// only: ключ одного упражнения, если выбрали только его. code: код большого экрана, если телефон его уже прочитал
-export function openPain({ view, only = null, code = null }) {
+// only: ключ одного упражнения, если выбрали только его
+export function openPain({ view, only = null }) {
   const area = only ? areaOf(only) : AREAS[Store.player.area], key = Object.keys(AREAS).find((k) => AREAS[k] === area);
   const answer = el("div", { class: "panel answer", role: "status" });
   const restToday = () => button(t`Отдыхаю сегодня`, () => { addRest(Store.player, Dates.key()); go.home(); }, "primary");
@@ -23,8 +24,8 @@ export function openPain({ view, only = null, code = null }) {
   const start = (pain) => {
     const here = () => go.workout({ practice: false, view, pain, only });
     if (!HANDHELD) return [button(Store.data.phone ? t`Подключить телефон` : t`Включить камеру`, here, "primary")];
-    const remote = (found) => go.remote({ code: found, view, pain, only });
-    return [code ? button([icon("play"), t`Начать на экране`], () => remote(code), "primary") : button([icon("qr"), t`Подключить экран`], () => go.scan({ oncode: remote, onalone: here }), "primary"), button([icon("phone"), t`Заниматься без экрана`], here, "line")];
+    const remote = () => go.remote({ view, pain, only });
+    return [Pair.on || Pair.state === "seek" ? button([icon("play"), t`Начать на экране`], remote, "primary") : button([icon("qr"), t`Подключить экран`], () => go.scan({ oncode: (code) => { Pair.connect({ code }); remote(); }, onalone: here }), "primary"), button([icon("phone"), t`Заниматься без экрана`], here, "line")];
   };
   const pick = (pain) => {
     const light = pain >= CONFIG.pain.light, items = todayPlan(Store.player, pain, key).filter((i) => !only || i.exercise === only);

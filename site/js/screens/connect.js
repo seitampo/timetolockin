@@ -11,12 +11,12 @@ function qrPicture(text) {
   return canvas;
 }
 
-// menu: true, если телефон откроет меню и сам выберет занятие. false: занятие уже выбрали здесь, телефон только снимает.
+// menu: true, если телефон откроет меню и сам выберет занятие. known: знакомый телефон подключится и без кода. false: занятие уже выбрали здесь, телефон только снимает.
 // Возвращает функцию, которую надо вызвать, когда готов адрес link.url
-export function openConnect(link, onback, { menu = false, kind = "pose" } = {}) {
+export function openConnect(link, onback, { menu = false, known = false, kind = "pose" } = {}) {
   const place = el("div", { class: "code" }, el("p", { class: "lead", role: "status" }, t`Готовлю код…`));
-  show("connect", null, el("div", { class: "scene" }), el("div", { class: "side" }, logo(), button([icon("left"), t`Назад`], onback, "back"), heading(t`Наведи камеру телефона`), place,
-    el("p", { class: "small" }, menu ? t`На телефоне откроется меню: выбери занятие там, а игра появится здесь.` : kind === "hand" ? t`Потом поставь телефон в полуметре от себя, чтобы он видел ладонь.` : t`Потом поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.`)));
+  show("connect", null, el("div", { class: "scene" }), el("div", { class: "side" }, el("div", { class: "row spread" }, logo(), button([icon("left"), t`Назад`], onback, "back")), heading(t`Наведи камеру телефона`), place,
+    el("p", { class: "small" }, known ? t`Телефон, который здесь уже подключали, найдёт экран сам: открой на нём Movemo.` : menu ? t`После этого здесь появится твоё меню. Выбирать можно и тут, и на телефоне.` : kind === "hand" ? t`Потом поставь телефон в полуметре от себя, чтобы он видел ладонь.` : t`Потом поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.`)));
   return () => {                                       // телефон, на котором язык ещё не выбирали, откроется на том же языке. Буква h в конце ссылки говорит ему сразу загрузить модель кисти
     const [address, code] = (menu ? link.appUrl : link.url).split("#");
     place.replaceChildren(qrPicture(`${address}?screen=${LANG}#${code}${!menu && kind === "hand" ? "h" : ""}`),

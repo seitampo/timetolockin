@@ -7,7 +7,7 @@
 //   без интернета    ноутбук сам работает сервером (npm start), телефон в той же сети Wi-Fi шлёт точки ему
 import { Peer } from "../vendor/peerjs.js";
 import { CONFIG } from "./config.js";
-import { RelayPhone, RelayScreen } from "./relay.js";
+import { RelayPhone, RelayScreen, digest } from "./relay.js";
 
 const DEAD = 4000;                                                        // мс: телефон шлёт кадры, а экран столько молчит. Значит, связь оборвалась, хотя браузер этого ещё не понял
 const PREFIX = "vzlet-", ICE = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } };   // STUN подсказывает устройству его адрес в интернете
@@ -29,25 +29,48 @@ export function readCode(text) {
   return url.protocol === "https:" && LOCAL_HOST.test(url.hostname) ? { url: `${url.origin}/${camera ? "phone/" : ""}${url.search}${url.hash}` } : null;
 }
 
+// ---------- телефон и экран помнят друг друга ----------
+// После первого QR-кода экран говорит телефону свою тайну: 32 случайных знака. Дальше телефон находит экран по ней сам.
+// Адрес это отпечаток тайны, поэтому посторонний, увидев адрес, саму тайну не узнает. При встрече каждый показывает другому, что знает её
+const SECRET = /^[0-9a-f]{32}$/;
+export const isSecret = (v) => typeof v === "string" && SECRET.test(v);
+const hex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+export const newSecret = () => hex(16);
+const addressOf = (secret) => digest(`movemo:${secret}`), proofOf = (secret, side, id) => digest(`${secret}:${side}:${id}`);
+
 // ---------- большой экран: ждёт телефон ----------
 export class ScreenLink {
-  // onpacket получает каждое сообщение телефона
-  constructor(onpacket) { this.onpacket = onpacket; this.code = null; this.url = null; this.kind = "pose"; this.relays = []; }
+  // onpacket получает каждое сообщение телефона. secret: тайна этого экрана, если браузер её сохранил
+  constructor(onpacket) { this.onpacket = onpacket; this.code = null; this.url = null; this.secret = null; this.kind = "pose"; this.relays = []; this.source = null; this.guest = null; this.gone = new Set(); this.locked = () => false; }
 
   // Что сейчас должен искать телефон. Можно менять, не прерывая связь
   want(kind) {
     this.kind = kind;
-    if (this.local) fetch(`/link/want?code=${this.code}&kind=${kind}`, { method: "POST" }).catch(() => {});
+    if (this.local) for (const id of this.local) fetch(`/link/want?code=${id}&kind=${kind}`, { method: "POST" }).catch(() => {});
     if (this.phone && this.phone.open) this.phone.send({ want: kind });
     for (const relay of this.relays) relay.want(kind);
   }
 
   // Новости занятия для телефона. Сеть может потерять сообщение, поэтому каждое описывает всё целиком, а не одно изменение
   say(news) {
-    if (this.local) fetch(`/link/say?code=${this.code}`, { method: "POST", body: JSON.stringify(news) }).catch(() => {});
+    news = { ...news, me: this.guest };
+    if (this.local) for (const id of this.local) fetch(`/link/say?code=${id}`, { method: "POST", body: JSON.stringify(news) }).catch(() => {});
     else if (this.phone && this.phone.open) this.phone.send({ want: this.kind, news });
-    else for (const relay of this.relays) relay.say(news).catch(() => {});
+    else if (this.source) this.source.say(news).catch(() => {});
   }
+
+  // Слушаем один телефон, последний. Пока он занимается (locked), чужого не пускаем, а его самого пускаем: он мог вернуться после обрыва.
+  // me: метка, которую телефон придумал себе сам
+  _admit(me, source) {
+    if (this.gone.has(me) || (this.locked() && me !== this.guest)) return false;
+    if (this.phone) { const old = this.phone; if (me !== this.guest && old.open) old.send({ bye: true }); setTimeout(() => old.close(), 500); }
+    if (this.guest && me !== this.guest) this.gone.add(this.guest);
+    for (const relay of this.relays) if (relay !== source) relay.current = null;
+    this.guest = me; this.phone = null; this.source = source; return true;
+  }
+
+  // Отключить телефон: он решит, что его сменил другой
+  dismiss() { this.gone.add(this.guest); this.guest = "-"; this.say({}); this.source = null; }
 
   // Адрес самого приложения с тем же кодом: по нему телефон открывает меню, а не только камеру
   get appUrl() { return this.url.replace("phone/#", "#"); }
@@ -60,34 +83,48 @@ export class ScreenLink {
   }
 
   async _open() {
+    this.code = newCode();
+    const home = this.secret && await addressOf(this.secret);                   // второй адрес, постоянный: для телефона, который нас помнит
     if (LOCAL) {
       const info = await fetch("/link/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (info) return this._openLocal(info);
+      if (info) return this._openLocal(info, home);
     }
     // Ждём телефон сразу на всех путях. Код можно показывать, как только готов хотя бы один
-    this.code = newCode();
-    this.relays = CONFIG.relays.map((url) => new RelayScreen(url, this.code, this.onpacket)); this.want(this.kind);
-    await Promise.any([this._openPeer(), ...this.relays.map((relay) => Promise.race([relay.open(), wait(15000)]))]);
+    const relays = (id, pact) => CONFIG.relays.map((url) => { const relay = new RelayScreen(url, id, this.onpacket, { pact, admit: (me) => this._admit(me, relay) }); return relay; });
+    const byCode = relays(this.code, null), known = home ? relays(home, this.secret) : [];
+    this.relays = [...byCode, ...known]; this.want(this.kind);
+    if (home) this._waitKnown(home, known);
+    await Promise.any([this._openPeer(this.code), ...byCode.map((relay) => Promise.race([relay.open(), wait(15000)]))]);
     this.url = `${CONFIG.site}phone/#${this.code}`;
   }
+  _waitKnown(home, relays) {
+    for (const relay of relays) relay.open().catch(() => {});
+    const peer = () => this._openPeer(home, this.secret).catch(() => setTimeout(peer, 10000));      // страницу только что обновили, и адрес ещё занят прошлой: пробуем снова
+    peer();
+  }
 
-  _openLocal(info) {
-    this.local = true; this.code = newCode();
-    const stream = new EventSource(`/link/listen?code=${this.code}`);           // если связь прервётся, браузер сам подключится снова
-    stream.onmessage = (event) => this.onpacket(JSON.parse(event.data));
-    stream.onopen = () => this.want(this.kind);
+  _openLocal(info, home) {
+    this.local = [this.code, home].filter(Boolean);
+    for (const id of this.local) {
+      const stream = new EventSource(`/link/listen?code=${id}`);                // если связь прервётся, браузер сам подключится снова
+      stream.onmessage = (event) => { const packet = JSON.parse(event.data); if (packet.me === this.guest || this._admit(packet.me, null)) this.onpacket(packet); };
+      stream.onopen = () => this.want(this.kind);
+    }
     this.url = `${info.url}#${this.code}`;
   }
 
-  _openPeer() {
+  _openPeer(id, secret = null) {
     return new Promise((resolve, reject) => {
-      const peer = new Peer(PREFIX + this.code, ICE);
+      const peer = new Peer(PREFIX + id, ICE);
       peer.on("open", resolve);
       peer.on("connection", (link) => {
-        if (this.phone) this.phone.close();                                     // слушаем только последний подключённый телефон
-        this.phone = link;
-        link.on("open", () => link.send({ want: this.kind }));
+        const { me, proof } = link.metadata || {}, opened = new Promise((done) => { link.on("open", done); });
         link.on("data", (packet) => { if (this.phone === link) this.onpacket(packet); });
+        Promise.all([secret && proofOf(secret, "phone", link.peer), secret && proofOf(secret, "screen", link.peer), opened]).then(([right, ours]) => {
+          if (secret && proof !== right) return link.close();
+          if (!this._admit(me, null)) { link.send({ busy: true }); setTimeout(() => link.close(), 500); return; }
+          this.phone = link; link.send({ proof: ours, want: this.kind });
+        });
       });
       // Видео берём только от того телефона, который шлёт точки. 700 килобит в секунду хватает для угла экрана и не греет телефон
       peer.on("call", (call) => {
@@ -97,7 +134,7 @@ export class ScreenLink {
         call.answer(undefined, { sdpTransform: (sdp) => sdp.replace(/(m=video.*\r\n(?:i=.*\r\n)?c=.*\r\n)/, "$1b=AS:700\r\n") });
       });
       peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });   // уже подключённый телефон это не трогает
-      peer.on("error", reject);                                                 // после open уже ничего не меняет
+      peer.on("error", (error) => { reject(error); if (secret && !peer.id) peer.destroy(); });      // после open уже ничего не меняет
     });
   }
 }
@@ -105,49 +142,86 @@ const wait = (ms) => new Promise((_, reject) => { setTimeout(() => reject(new Er
 
 // ---------- телефон: шлёт точки ----------
 export class PhoneLink {
-  // onstate(true или false): экран на связи или нет. onwant("pose" или "hand"): что экран просит искать. onnews: новости занятия, ещё не проверенные. stream: видео с камеры телефона
-  constructor(code, { onstate, onwant, onnews = () => {}, stream }) {
-    this.stream = stream; this.code = code; this.onstate = onstate; this.onwant = (kind) => { if (kind === "pose" || kind === "hand") onwant(kind); }; this.onnews = (news) => { if (news) onnews(news); }; this.ready = false; this.busy = false; this.closed = false; this.relays = [];
+  // where: { code } с экрана или { secret } знакомого экрана.
+  // onstate(true или false): экран на связи или нет. onwant("pose" или "hand"): что экран просит искать. onnews: новости занятия, ещё не проверенные.
+  // onaway("bye" или "busy"): экран занял другой телефон. После "bye" связь закрыта, после "busy" пробуем снова сами. stream: видео с камеры телефона
+  constructor(where, { stream = null, ...handlers } = {}) {
+    this.stream = stream; this.code = where.code; this.secret = where.secret ?? null; this.me = hex(6); this.ready = false; this.busy = false; this.closed = false; this.mine = false; this.tries = 0; this.relays = [];
+    this.listen(handlers);
     if (LOCAL) { this.ready = true; return; }
     this._connect(); this._waitDirect();
   }
+  // Кто слушает: связь живёт дольше, чем одно занятие
+  listen({ onstate = () => {}, onwant = () => {}, onnews = () => {}, onaway = () => {} }) { Object.assign(this, { onstate, onwant, onnews, onaway }); }
+  // Экран сказал свою тайну. Следующий раз ищем его по ней: код живёт, только пока открыта страница на экране
+  remember(secret) { this.secret = secret; }
+  get id() { return this.secret ? addressOf(this.secret) : Promise.resolve(this.code); }
 
   _state(ready) { if (this.ready !== ready) { this.ready = ready; this.onstate(ready); } }
-  _waitDirect() { setTimeout(() => { if (!this.link && !this.relays.length && !this.closed) this.relays = CONFIG.relays.map((url) => new RelayPhone(url, this.code, this.onwant, this.onnews)); }, 5000); }
-
-  // Прямая связь. Пока её нет, пробуем снова: быстро, а если точки уже идут через сервер, то редко
-  _connect() {
-    if (this.closed) return;
-    const peer = this.peer = new Peer(PREFIX + newCode() + newCode(), ICE);
-    const again = this.again = () => {
-      if (this.peer !== peer) return;
-      const lost = Boolean(this.link);                                          // связь была и пропала: первый раз пробуем сразу
-      if (lost) this._waitDirect();
-      this.peer = this.link = null; this.heard = 0; peer.destroy();
-      setTimeout(() => this._connect(), this.relays.length ? 20000 : lost ? 300 : 2000);
-    };
-    peer.on("open", () => {
-      const link = peer.connect(PREFIX + this.code, { serialization: "json", reliable: false });
-      link.on("open", () => { this.link = link; this._closeRelays(); if (this.stream) this.call = peer.call(PREFIX + this.code, this.stream); });
-      link.on("data", (message) => { if (message && message.news) this.heard = performance.now(); this.onwant(message && message.want); this.onnews(message && message.news); });
-      link.on("close", again); link.on("error", again);
-      setTimeout(() => { if (!link.open) again(); }, 12000);
-    });
-    peer.on("error", again);                                                    // экран закрыт или нет сети: пробуем снова
+  _want(kind) { if (kind === "pose" || kind === "hand") this.onwant(kind); }
+  _news(news) {
+    if (!news) return;
+    if (news.me && news.me !== this.me) { if (this.mine) this._away("bye"); return; }          // экран говорит уже с другим телефоном. Пока он не ответил нам ни разу, это просто старые новости
+    this.mine = true; this.onnews(news);
+  }
+  _away(why) { if (this.closed) return; if (why === "bye") this.close(); this._state(false); this.onaway(why); }
+  _waitDirect() {
+    setTimeout(async () => {
+      const { secret } = this, id = await this.id;
+      if (!this.link && !this.relays.length && !this.closed) this.relays = CONFIG.relays.map((url) => new RelayPhone(url, id, (kind) => this._want(kind), (news) => this._news(news), secret));
+    }, 5000);
   }
 
-  // Камеру переключили: то же видео, но с другой камеры
+  // Прямая связь. Пока её нет, пробуем снова: быстро, а если точки уже идут через сервер, то редко
+  async _connect() {
+    const { secret } = this, id = PREFIX + await this.id, name = PREFIX + newCode() + newCode();
+    const [proof, right] = secret ? await Promise.all([proofOf(secret, "phone", name), proofOf(secret, "screen", name)]) : [];
+    if (this.closed) return;
+    const peer = this.peer = new Peer(name, ICE);
+    const again = this.again = (pause = 0) => {
+      if (this.peer !== peer) return;
+      this.tries += 1;
+      const lost = Boolean(this.link);                                          // связь была и пропала: первый раз пробуем сразу
+      if (lost) this._waitDirect();
+      this.peer = this.link = this.call = null; this.heard = 0; peer.destroy();
+      setTimeout(() => this._connect(), pause || (this.relays.length && this.relays.some((r) => r.ready) ? 20000 : lost ? 300 : Math.min(8000, 1500 + this.tries * 500)));
+    };
+    const broken = () => again();
+    peer.on("open", () => {
+      const link = peer.connect(id, { serialization: "json", reliable: false, metadata: { me: this.me, proof } });
+      link.on("data", (message) => {
+        if (!message) return;
+        if (message.bye) return this._away("bye");
+        if (message.busy) { this._away("busy"); return again(10000); }
+        if (this.link !== link) {                                               // первое сообщение: экран нас принял
+          if (secret && message.proof !== right) return;
+          this.link = link; this.tries = 0; this._closeRelays(); this._call();
+        }
+        if (message.news) this.heard = performance.now();
+        this._want(message.want); this._news(message.news);
+      });
+      link.on("close", broken); link.on("error", broken);
+      setTimeout(() => { if (this.link !== link) again(); }, 12000);
+    });
+    peer.on("error", broken);                                                   // экран закрыт или нет сети: пробуем снова
+  }
+
+  _call() { if (this.stream && this.link) this.call = this.peer.call(this.link.peer, this.stream); }
+  // Камеру включили или переключили. hide: занятие кончилось, видео больше не нужно, а связь остаётся
   show(stream) {
     this.stream = stream;
     const sender = this.call?.peerConnection?.getSenders().find((s) => s.track?.kind === "video");
-    if (sender) sender.replaceTrack(stream.getVideoTracks()[0]).catch(() => {});
+    if (sender) sender.replaceTrack(stream.getVideoTracks()[0]).catch(() => {}); else this._call();
   }
+  hide() { this.stream = null; this.call?.close(); this.call = null; }
 
   // Отправляет кадр. Если прошлый ещё не ушёл, этот пропускаем: опоздавшие точки не нужны
   send(packet) {
+    if (this.closed) return;
+    packet = { ...packet, me: this.me };
     if (LOCAL) { this._post(packet); return; }
     const now = performance.now();
-    if (this.heard && now - this.sent > 1000) this.heard = now;                   // сами молчали, например страница была свёрнута: экран тут ни при чём
+    if (this.heard && now - this.sent > 1500) this.heard = now;                   // сами молчали, например страница была свёрнута: экран тут ни при чём
     this.sent = now;
     if (this.link && this.heard && now - this.heard > DEAD) this.again();
     const direct = Boolean(this.link && this.link.open), relay = this.relays.find((r) => r.ready);
@@ -159,7 +233,7 @@ export class PhoneLink {
   async _post(packet) {
     if (this.busy) return;
     this.busy = true;
-    try { const answer = await fetch(`/link/send?code=${this.code}`, { method: "POST", body: JSON.stringify(packet) }); const { screens, want, news } = await answer.json(); this._state(screens > 0); this.onwant(want); this.onnews(news); }
+    try { const answer = await fetch(`/link/send?code=${await this.id}`, { method: "POST", body: JSON.stringify(packet) }); const { screens, want, news } = await answer.json(); if (!this.closed) { this._state(screens > 0); this._want(want); this._news(news); } }
     catch { this._state(false); }
     this.busy = false;
   }

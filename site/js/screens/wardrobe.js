@@ -12,7 +12,8 @@ const image = (item) => el("img", { src: new URL(`../../new/img/wear/icon-${item
 const left = (days) => t`ещё ${plural(days, t`день`, t`дня`, t`дней`)}`;
 
 // slotId: какую группу вещей открыть
-export async function openWardrobe(slotId = "top") {
+let last = "top";                                          // какую открывали в прошлый раз
+export async function openWardrobe(slotId = last) {
   const player = Store.player, canvas = el("canvas", { role: "img", "aria-label": t`Герой в выбранной одежде` }), side = el("div", { class: "side" }, heading(t`Гардероб`), el("p", { role: "status" }, t`Загружаю вещи`));
   show("wardrobe", "wardrobe", el("div", { class: "scene" }, canvas), side);
   let kit; try { kit = await load(); } catch { side.lastChild.textContent = t`Вещи не загрузились, проверь интернет`; return; }
@@ -23,6 +24,7 @@ export async function openWardrobe(slotId = "top") {
   const place = el("div", { class: "wear" }), tabs = choice(t`Что надеть`, SLOTS.map(({ id, name }) => [id, translate(name)]), slotId, (id) => draw(id));
   tabs.classList.add("tabs");
   function draw(id, about = Outfit.now[id]) {
+    last = id;
     const { items } = SLOTS.find((slot) => slot.id === id), days = daysUntil(player, about), name = translate(items.find(([item]) => item === about)[1]);
     const pick = (item) => { Outfit.wear(id, item); draw(id, item); place.querySelector(".picked").focus(); };
     place.replaceChildren(el("div", { class: "things" }, items.map(([item, title]) => { const wait = daysUntil(player, item), on = Outfit.now[id] === item; return button([item ? image(item) : icon("close"), on ? el("i", { class: "on" }, icon("done")) : null, wait ? el("small", {}, left(wait)) : null].filter(Boolean), () => pick(item), `${item === about ? "picked" : ""}${wait ? " locked" : ""}`, { "aria-pressed": String(on), "aria-label": wait ? `${translate(title)}, ${left(wait)}` : translate(title) }); })),
