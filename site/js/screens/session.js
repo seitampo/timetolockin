@@ -5,7 +5,7 @@ import { AREAS, EXERCISES, areaOf, sideName } from "../exercises.js";
 import { Dates, Store, daysThisWeek, failsIn, repsIn, todayPlan } from "../storage.js";
 import { HANDHELD, button, el, go, heading, icon, page, panel, plural, show } from "../dom.js";
 import { prizeFor } from "../wardrobe.js";
-import { prizeCard } from "./hero.js";
+import { prizeCard } from "./wardrobe.js";
 
 function painScale(label, onpick) {
   const box = el("div", { class: "scale", role: "group", "aria-label": label });

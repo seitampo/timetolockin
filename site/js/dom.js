@@ -28,7 +28,7 @@ export function el(tag, props = {}, ...children) {
 const ICONS = {
   home: ["M3 11 12 3l9 8v10h-6v-7H9v7H3z"], program: ["M2 6l2.4 2.4L8 4M11 6.4h11M2 13l2.4 2.4L8 11M11 13.4h11M2 20l2.4 2.4L8 18M11 20.4h11"], progress: ["M3.5 21 7 14M10 21l5.5-11M16.5 21 23 8"],
   settings: ["M2 7h11M19 7h3M2 17h3M11 17h11", "M13 3.5h5v7h-5zM5 13.5h5v7H5z"], qr: ["M2 8V2h6M16 2h6v6M22 16v6h-6M8 22H2v-6", "M6.5 6.5h4v4h-4zM13.5 6.5h4v4h-4zM6.5 13.5h4v4h-4z", "+M13 13h2.5v2.5H13zM15.5 15.5H18V18h-2.5z"],
-  key: ["M6.5 3 2 6v5l4.5 2 5.5-3 5.5 3L22 11V6l-4.5-3L12 6z", "M12 10v11M8.5 21h7", "M5.5 8h2M16.5 8h2"],
+  hanger: ["M9 6.5V3h6v3.5l-3 2v2", "M12 10.5 2 17v3.5h20V17z"],
   play: ["+M5 2.5 21 12 5 21.5z"], pause: ["+M5 3h5v18H5zM14 3h5v18h-5z"], stop: ["+M4 4h16v16H4z"], left: ["M16 3 7 12l9 9"], right: ["M8 3l9 9-9 9"], done: ["M3.5 12.5 9.5 18 21 5.5"], close: ["M4 4l16 16M20 4 4 20"],
   sound: ["M2 9v6h5l6 5V4L7 9z", "M17 8l1.5 4-1.5 4M20.5 5l2 7-2 7"], mute: ["M2 9v6h5l6 5V4L7 9z", "M16 9l6 6M22 9l-6 6"], phone: ["M6 2h12v20H6zM10 18.5h4"], flip: ["M3 10V6h15M14 2l4 4-4 4M21 14v4H6M10 22l-4-4 4-4"],
 };
@@ -69,7 +69,7 @@ export function show(screen, nav, ...children) {
   document.body.dataset.screen = screen; $("play").hidden = screen !== "play"; $("page").hidden = screen === "play";
   const item = (key, text, look = key) => button([icon(look), el("span", {}, text)], () => go[key](), "", nav === key ? { "aria-current": "page" } : {});
   $("top").replaceChildren(...(nav === null || !Store.player ? [] : [button(["Movemo", el("i")], go.home, "brand"), button(icon("settings"), go.settings, "gear", { "aria-label": t`Настройки` }),
-    el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("program", t`Программа`), WARDROBE ? item("hero", t`Герой`, "key") : null, item("progress", t`Прогресс`))]));
+    el("nav", { "aria-label": t`Разделы` }, item("home", t`Сегодня`), item("program", t`Программа`), WARDROBE ? item("wardrobe", t`Гардероб`, "hanger") : null, item("progress", t`Прогресс`))]));
   $("page").replaceChildren(...children.filter(Boolean));
   if (screen !== "play") { window.scrollTo(0, 0); $("page").querySelector("h1")?.focus({ preventScroll: true }); }
 }

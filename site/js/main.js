@@ -5,7 +5,7 @@ import { translatePage } from "./i18n.js";
 import { jobDone, openScreen, tellPhone } from "./big-screen.js";
 import { mode, openHome } from "./screens/home.js";
 import { openSettings, openWelcome } from "./screens/people.js";
-import { heroFrame, openHero } from "./screens/hero.js";
+import { openWardrobe, wardrobeFrame } from "./screens/wardrobe.js";
 import { openPain } from "./screens/session.js";
 import { openProgress } from "./screens/progress.js";
 import { openProgram } from "./screens/program.js";
@@ -13,13 +13,13 @@ import { openScan } from "./screens/scan.js";
 import { Remote, flipCamera, openRemote, press, remoteFrame } from "./screens/remote.js";
 import { Practice, Workout, finishWorkout, nextItem, pauseWorkout, startWorkout, toggleMute, workoutFrame } from "./workout.js";
 
-Object.assign(go, { home: openHome, welcome: openWelcome, settings: openSettings, pain: openPain, progress: openProgress, program: openProgram, hero: openHero, workout: startWorkout, scan: openScan, remote: openRemote, screen: openScreen, jobDone });
+Object.assign(go, { home: openHome, welcome: openWelcome, settings: openSettings, pain: openPain, progress: openProgress, program: openProgram, wardrobe: openWardrobe, workout: startWorkout, scan: openScan, remote: openRemote, screen: openScreen, jobDone });
 
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);                                 // в начале: ошибка в одном кадре не остановит приложение
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  workoutFrame(dt, now); remoteFrame(now); tellPhone(now); heroFrame(now);
+  workoutFrame(dt, now); remoteFrame(now); tellPhone(now); wardrobeFrame(now);
 }
 
 // Кнопки занятия. Если занятие идёт на большом экране, нажатие уходит туда
