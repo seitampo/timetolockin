@@ -35,7 +35,7 @@ async function single(page, output) {
 }
 
 // ---------- старые телевизоры ----------
-// Самый старый браузер здесь Chrome 63, это Samsung с 2019 года, у LG с 2020 уже 68. Адреса картинок считаются от файла, где они написаны, а в собранном файле такого места уже нет: подставляем его
+// Самый старый браузер здесь Chrome 57. Из телевизоров это Samsung с 2019 года и LG с 2020. Адреса картинок считаются от файла, где они написаны, а в собранном файле такого места уже нет: подставляем его
 const here = { name: "here", setup: (b) => b.onLoad({ filter: /\.js$/ }, (file) => {
   const place = JSON.stringify(path.relative(site, file.path).replaceAll("\\", "/"));
   return { contents: fs.readFileSync(file.path, "utf8").replaceAll("import.meta.url", `new URL(${place}, document.baseURI).href`), loader: "js" };
@@ -43,12 +43,13 @@ const here = { name: "here", setup: (b) => b.onLoad({ filter: /\.js$/ }, (file) 
 async function old() {
   const folder = path.join(site, "old");
   fs.rmSync(folder, { recursive: true, force: true }); fs.mkdirSync(folder, { recursive: true });
-  // Файлов несколько: телевизор сначала берёт только экран с кодом, а игры, когда к нему подключился телефон
-  await build({ stdin: { contents: 'import "./js/old.js"; import "./js/app.js";', resolveDir: site }, bundle: true, splitting: true, format: "esm", charset: "utf8", minifySyntax: false, target: "chrome63", outdir: folder, entryNames: "app", chunkNames: "[name]-[hash]", plugins: [here], logLevel: "error" });
+  // Один обычный скрипт, не модуль: модули и import() понимает не каждый телевизор, а отдельные куски после обновления сайта теряются.
+  // Памяти это почти не стоит: код игр и меню внутри файла просыпается, только когда до него дошло дело
+  await build({ stdin: { contents: 'import "./js/old.js"; import "./js/app.js";', resolveDir: site }, bundle: true, format: "iife", charset: "utf8", minifySyntax: false, target: "chrome57", outfile: path.join(folder, "app.js"), plugins: [here], logLevel: "error" });
   const read = (name) => fs.readFileSync(path.join(site, "css", name), "utf8");
   const css = await transform(fixedFonts(read("fonts.css")) + oldCss(read("app.css")), { loader: "css", target: "chrome57", charset: "utf8" });
   fs.writeFileSync(path.join(folder, "app.css"), css.code);
-  console.log(`site/old: ${fs.readdirSync(folder).filter((file) => file.endsWith(".js")).map((file) => `${file} ${Math.round(fs.statSync(path.join(folder, file)).size / 1e3)} КБ`).join(", ")}`);
+  console.log(`site/old/app.js: ${(fs.statSync(path.join(folder, "app.js")).size / 1e6).toFixed(1)} МБ`);
 }
 await old();
 await single("index.html", "movemo.html");
