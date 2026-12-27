@@ -1,7 +1,7 @@
 // Телефон снимает: камера, точки поверх картинки и связь с большим экраном. Общее для страницы phone/ и для занятия, начатого в приложении на телефоне.
 import { BODIES } from "./bodies.js";
 import { CONFIG } from "./config.js";
-import { PhoneLink, packFrame } from "./link.js";
+import { PICTURE, PhoneLink, packFrame } from "./link.js";
 import { Awake } from "./awake.js";
 
 const BODY_BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [27, 29], [29, 31], [24, 26], [26, 28], [28, 30], [30, 32]];
@@ -41,8 +41,19 @@ export class Shooter {
   tick(now) {
     if (!this.active || !this.camera.detect(now, CONFIG.detect.maxFps)) return;
     const { points, width, height, kind, hand } = this.camera;
-    this.link.send({ ...packFrame(now, points, width, height, kind, hand), ...this.extra });
+    this.link.send({ ...packFrame(now, points, width, height, kind, hand), ...this._picture(now, width, height), ...this.extra });
     this._draw(width, height);
+  }
+
+  // Снимок для экрана, который не может показать видео: десять в секунду, длинная сторона 320 точек. Не влезает в сообщение: следующий будет сжат сильнее
+  _picture(now, w, h) {
+    if (!w || !this.link.pictures || now - (this.shot ?? 0) < 95) return null;
+    this.shot = now; this.paper ??= document.createElement("canvas"); this.quality ??= 0.6;
+    const { paper } = this, k = 320 / Math.max(w, h); paper.width = Math.round(w * k); paper.height = Math.round(h * k);
+    paper.getContext("2d").drawImage(this.camera.video, 0, 0, paper.width, paper.height);
+    const pic = paper.toDataURL("image/jpeg", this.quality).split(",")[1];
+    if (pic.length > PICTURE) { this.quality = Math.max(0.1, this.quality - 0.1); return null; }
+    return { pic };
   }
 
   _draw(w, h) {

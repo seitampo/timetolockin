@@ -510,6 +510,8 @@ export const EN = {
   "Посмотри на телефон": "Look at your phone", "Ответь там, болит ли сейчас. Потом телефон включит камеру, а занятие появится здесь.": "Answer there if anything hurts now. Then the phone starts its camera and the session appears here.",
   "Телефон: {0}": "Phone: {0}", "Дневник и программа лежат на телефоне. Режим и язык меняют там же.": "Your diary and program are kept on the phone. Change the mode and language there too.",
   "Отключить телефон": "Disconnect the phone", "Отключаю телефон": "Disconnecting the phone", "Звук": "Sound", "В меню": "To the menu",
+  "Видео нет, но камера": "No video, but the camera",
+  "тебя видит": "can see you",
   "Телефон уснул. Разблокируй его, чтобы сохранить выбор или начать": "Your phone is asleep. Unlock it to save your choice or start",
   "Телефон, который здесь уже подключали, найдёт экран сам: открой на нём Movemo.": "A phone that was connected here before finds this screen by itself: open Movemo on it.",
   "После этого здесь появится твоё меню. Выбирать можно и тут, и на телефоне.": "Your menu will then appear here. You can choose both here and on the phone.",
