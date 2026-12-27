@@ -173,10 +173,21 @@ function updateHud(now) {
     $("hint").className = title.length > 18 ? "long" : "";
   }
   setText("note", note); $("prompt").className = tone;
+  fitHint();
 
   const checks = getReady && coach.phase !== "trial" ? coach.checks : [];
   work.words = { title, note, tone, checks };                                              // то же самое увидит телефон, если он управляет занятием
   drawChecks(checks);
+}
+// Без игры подсказка стоит над счётом, а на телефоне над человеком. Длинная не помещается, особенно на английском: уменьшаем буквы, пока не встанет
+let fitted = "";
+function fitHint() {
+  const { look, part } = $("play").dataset, hint = $("hint"), key = [look, part, hint.textContent, $("note").textContent, $("failed").textContent, innerWidth, innerHeight, document.fonts.status].join("|");
+  if (key === fitted) return;
+  fitted = key; hint.style.fontSize = "";
+  if (look !== "show" || part !== "work") return;
+  const below = $(innerWidth <= 700 ? "move" : "score").getBoundingClientRect().top - 20, words = hint.parentNode;
+  for (let size = parseFloat(getComputedStyle(hint).fontSize); size > 18 && words.getBoundingClientRect().bottom > below; size -= 2) hint.style.fontSize = `${size - 2}px`;
 }
 export function drawChecks(checks) {
   const key = checks.map((c) => `${c.ok}${c.text}`).join();
