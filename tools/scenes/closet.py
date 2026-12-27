@@ -1,13 +1,13 @@
-# Гардероб: герой стоит у открытого шкафа. Фон снимаем один раз, героя и вещи слоями, ждёт он 6 кадров по кругу.
-# python closet.py 0-5 [сэмплы] [процент размера]. Переменные те же, что у layers3.py: O, WEAR, BASE, BG, TAG, TRUTH.
-# Фон нужен один раз: WEAR= python closet.py 0-0 64, потом BG=0 python closet.py 0-5 40
+# Гардероб: герой стоит у открытого шкафа. Фон снимаем один раз, героя и вещи слоями, ждёт он 36 кадров по кругу, круг 2 секунды.
+# python closet.py 0-35 [сэмплы] [процент размера]. Переменные те же, что у layers3.py: O, WEAR, BASE, BG, TAG, TRUTH.
+# Фон нужен один раз: WEAR= python closet.py 0-0 64, потом BG=0 python closet.py 0-35 40
 import sys,os;sys.path.insert(0,'.');A=sys.argv[:]
 from lib import *
 import hd,wear,wear2
 from layers3 import Layers
 wear.ITEMS.update(bomber=('top',hd.bomber),keds=('shoes',hd.keds),star=('key',hd.star))
 D={'__name__':'x'};exec(compile(open('./sea8.py',encoding='utf-8').read().split('\ndef main(')[0],'d','exec'),D);detail=D['detail'];sys.argv=A
-W,H=2160,1600;WY=2.7;N=6          # WY: где стена. N: сколько кадров в покое
+W,H=2160,1600;WY=2.7;N=36         # WY: где стена. N: сколько кадров в покое
 CX,CY=1.62,1.55;CW,CH,CD=3.1,4.75,1.35                       # шкаф: место, ширина, высота, глубина
 def hang(h,f,x,yaw,colors,z=0,y=-.05):
     """вещь из гардероба на вешалке: лепим её на героя в позе покоя, снимаем копию и красим в другой цвет, чтобы не путать с той, что надета"""

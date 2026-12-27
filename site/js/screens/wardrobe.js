@@ -4,7 +4,7 @@ import { Store } from "../storage.js";
 import { daysUntil, nextPrize } from "../wardrobe.js";
 import { wardrobe, button, choice, el, heading, icon, plural, show } from "../dom.js";
 
-const STEPS = 6, LAP = 2, STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const STEPS = 36, LAP = 2, STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let parts = null, mirror = null;                          // parts: вещи и картинки, качаем при первом открытии. mirror: { canvas, frames }
 const load = () => { parts ??= Promise.all([import("../../new/wear.js"), import("../../new/frames.js")]).then(([wear, frames]) => ({ ...wear, ...frames })).catch((error) => { parts = null; throw error; }); return parts; };
 
