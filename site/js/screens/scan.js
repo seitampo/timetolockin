@@ -3,11 +3,10 @@ import { t } from "../i18n.js";
 import { CAMERA_ERRORS } from "../camera.js";
 import { CONFIG } from "../config.js";
 import { readCode } from "../link.js";
-import { $, button, el, go, heading, icon, show } from "../dom.js";
-import { mode } from "./home.js";
+import { $, button, el, go, heading, icon, show, view } from "../dom.js";
 
 // oncode(код): что делать дальше. onalone: заниматься без большого экрана
-export function openScan({ oncode = (code) => go.pain({ view: mode.view, code }), onalone = () => go.pain({ view: mode.view }) } = {}) {
+export function openScan({ oncode = (code) => go.pain({ view: view(), code }), onalone = () => go.pain({ view: view() }) } = {}) {
   const video = el("video", { playsinline: true, muted: true, "aria-label": t`Что видит камера` }), message = el("p", { role: "status" });
   const input = el("input", { id: "digits", inputmode: "numeric", autocomplete: "off", maxlength: "7", placeholder: "000 000", oninput: () => { const found = readCode(input.value); if (found) use(found); else message.textContent = ""; } });
   const typing = el("div", { class: "typing", hidden: true }, el("label", { for: "digits" }, t`Шесть цифр под QR-кодом`), input);

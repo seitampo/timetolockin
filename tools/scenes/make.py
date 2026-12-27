@@ -1,15 +1,15 @@
-# Снятые кадры -> картинки игры. Нужны pillow и ffmpeg. python make.py fishing|museum папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear,clip]
+# Снятые кадры -> картинки игры. Нужны pillow и ffmpeg. python make.py fishing|museum|closet папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear,clip]
 # Каждая картинка в двух размерах: img/ для ноутбука и телевизора (кадр 2560) и img/s/ для телефона (кадр 1600).
 import sys,os,re,json,glob,math,subprocess
 from multiprocessing import Pool
 from PIL import Image,ImageFilter,ImageChops,ImageEnhance
 GAME,SRC,SITE=sys.argv[1],sys.argv[2].rstrip('/')+'/',sys.argv[3].rstrip('/')+'/';WHAT=(sys.argv[4] if len(sys.argv)>4 else 'bg,crop,alpha,wear,clip').split(',')
-R,H,S=2560,1440,.625;IMG=SITE+'img/'
+R,H,S=*((2160,1600) if GAME=="closet" else (2560,1440)),.625;IMG=SITE+'img/'
 BOX=dict(hero=(.18,.645,.41,1),joy=(.18,.515,.41,1),foam=(.60,.86,.29,.765),door=(.515,.74,.405,.955),low=(.12,.46,.10,.74),head=(.78,1,.70,1))      # слева, справа, снизу, сверху
-CROP=dict(fishing=dict(idle='hero',pull='hero',hold='hero',whip='hero',err='hero',joy='joy',door='door'),museum=dict(low='low',idle='low',err='low'))[GAME]
-ALPHA=dict(fishing=('item','fr','foam','burst','shade','hook'),museum=('head',))[GAME]
+CROP=dict(fishing=dict(idle='hero',pull='hero',hold='hero',whip='hero',err='hero',joy='joy',door='door'),museum=dict(low='low',idle='low',err='low'),closet={})[GAME]
+ALPHA=dict(fishing=('item','fr','foam','burst','shade','hook'),museum=('head',),closet=())[GAME]
 NAME=lambda k:'s'+k if GAME=='fishing' and k in('idle','err') else k          # у двух игр есть кадры idle и err
-BG=dict(fishing='bg00',museum='home')[GAME]
+BG=dict(fishing='bg00',museum='home',closet='stand00')[GAME]
 CURVE=[min(255,max(0,int(255*(.5+(x/255-.5)*1.07-.03*math.sin(x/255*6.283)*.35)))) for x in range(256)]*3
 fl=lambda v:int(v+1e-3)
 def rect(b):x,y=fl(b[0]*R),H-fl(b[3]*H);return x,y,fl(b[1]*R),H-fl(b[2]*H)
@@ -69,15 +69,15 @@ def beam(f):      # только прибавка света: кадр с луч
 def files(kinds):return [(f,m[1],m[2]) for f in sorted(glob.glob(SRC+'*.webp')) if (m:=re.match(r'([a-z]+)(\d\d)\.webp$',os.path.basename(f))) and m[1] in kinds]
 if __name__=='__main__':
     if 'bg' in WHAT:
-        i=grade(Image.open(SRC+BG+'.webp').convert('RGB'));save(i,'bg00' if GAME=='fishing' else 'home00',90);x=(i.width-R)//2;i.crop((x,0,x+R,H)).save(SRC+'done.png',compress_level=1)
+        i=grade(Image.open(SRC+BG+'.webp').convert('RGB'));save(i,dict(fishing='bg00',museum='home00',closet='closet00')[GAME],90);x=(i.width-R)//2;i.crop((x,0,x+R,H)).save(SRC+'done.png',compress_level=1)
     with Pool(4) as P:
         if 'crop' in WHAT:P.map(crop,[(f,NAME(k)+i,BOX[CROP[k]]) for f,k,i in files(CROP)])
         if 'alpha' in WHAT:P.map(alpha,[(f,k+i) for f,k,i in files(ALPHA)]);P.map(beam,[f for f,_,_ in files(('beam',))])
         if 'wear' in WHAT:
             js=SITE+'wear-data.js';data=json.loads(open(js).read().split('= ',1)[1].rstrip(';\n')) if os.path.exists(js) else {}
             data[GAME]=dict(P.map(wear,sorted({re.search(r'pos-(.+)@',f)[1] for f in glob.glob(SRC+'pos-*@*.json')}),1))
-            open(js,'w').write('// Посчитано в Blender: где в картинке img/wear/<игра>-<вещь>-<лист>.webp лежит каждый кадр и куда его класть на героя\n// кадр: [слева, сверху, ширина, высота, куда x, куда y, лист], в точках кадра 2560 на 1440\nexport const WEAR = '+json.dumps(data,separators=(',',':'))+';\n')
-        if 'bg' in WHAT:
+            open(js,'w').write('// Посчитано в Blender: где в картинке img/wear/<игра>-<вещь>-<лист>.webp лежит каждый кадр и куда его класть на героя\n// кадр: [слева, сверху, ширина, высота, куда x, куда y, лист], в точках снятого кадра (игры 2560 на 1440, шкаф 2160 на 1600)\nexport const WEAR = '+json.dumps(data,separators=(',',':'))+';\n')
+        if 'bg' in WHAT and GAME!='closet':
             js=SITE+'tips.js';old=re.search(r'TIPS = (.+);',open(js).read())[1] if os.path.exists(js) else '{}';t={}
             for f in glob.glob(SRC+'tips-*.json'):t.setdefault(os.path.basename(f).split('-')[1],{}).update(json.load(open(f)))
             T={n:[(round(.5+(d[k][0]-.5)/1.047,4),round(.4022+(d[k][1]-.4022)/1.047,4)) for k in sorted(d)] for n,d in t.items()} or json.loads(old)

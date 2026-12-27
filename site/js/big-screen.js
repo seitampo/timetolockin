@@ -1,6 +1,6 @@
 // Ноутбук или телевизор, которым управляет телефон: ждёт занятие, выполняет нажатия с телефона и рассказывает ему, что происходит.
 import { t } from "./i18n.js";
-import { $, button, el, go, heading, page, panel, show } from "./dom.js";
+import { $, Look, button, el, go, heading, page, panel, show } from "./dom.js";
 import { EXERCISES } from "./exercises.js";
 import { readCommand, readJob } from "./remote.js";
 import { Phone, Workout, beginItem, finishWorkout, nextItem, pauseWorkout, startWorkout } from "./workout.js";
@@ -8,8 +8,9 @@ import { openConnect } from "./screens/connect.js";
 
 let result = null, lastCommand = null, lastNews = "", lastSent = 0;          // result: { job, session }, чем закончилось последнее занятие
 
-// Экран с кодом для телефона. На телевизоре открывается сразу
+// Экран с кодом для телефона. На телевизоре открывается сразу. Вид занятия дальше зависит от режима того, кто пришёл с телефоном
 export function openScreen() {
+  Look.now = null;
   const ready = openConnect(Phone.link, go.home, { menu: true });
   Phone.link.open().then(() => { if (document.body.dataset.screen === "connect") ready(); }, () => {
     if (document.body.dataset.screen === "connect") page(t`Код не получился`, { back: go.home }, panel(el("p", { class: "lead" }, t`Для связи с телефоном нужен интернет. Проверь его и попробуй ещё раз.`), button(t`Попробовать ещё раз`, openScreen, "primary")));
@@ -22,7 +23,7 @@ Phone.onpacket = (packet) => {
   // Новое занятие берём, если экран свободен или показывает прошлое занятие с телефона. Своё занятие на ноутбуке телефон не прерывает
   if (job && job.id !== result?.job && job.id !== work?.job?.id && (!work || work.job)) {
     if (work) { work.source.stop(); Workout.active = null; }
-    result = null; startWorkout({ practice: false, view: job.view, pain: null, job });
+    result = null; Look.now = job.view === "show" ? "serious" : "game"; startWorkout({ practice: false, view: job.view, pain: null, job });
   }
 };
 

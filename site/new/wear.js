@@ -22,9 +22,12 @@ function saved() {
   try { const old = JSON.parse(localStorage.getItem(KEY)) || {}; for (const { id, items } of SLOTS) if (items.some(([item]) => item === old[id])) outfit[id] = old[id]; } catch { /* испорченная запись: начальный наряд */ }
   return outfit;
 }
+// open(item) решает, открыта ли вещь. Правило ставит тот, кто знает дневник, а без него на герое только начальные вещи
 export const Outfit = {
-  now: saved(), version: 0,
-  wear(slot, item) { this.now[slot] = item; this.version += 1; try { localStorage.setItem(KEY, JSON.stringify(this.now)); } catch { /* память браузера закрыта: наряд до перезагрузки */ } },
+  chosen: saved(), open: () => false,
+  can(slot, item) { return item === first()[slot] || this.open(item); },
+  get now() { const outfit = first(); for (const slot in outfit) if (this.open(this.chosen[slot])) outfit[slot] = this.chosen[slot]; return outfit; },
+  wear(slot, item) { if (!this.can(slot, item)) return; this.chosen[slot] = item; try { localStorage.setItem(KEY, JSON.stringify(this.chosen)); } catch { /* память браузера закрыта: наряд до перезагрузки */ } },
 };
 
 const sheets = new Map();                                                // картинки вещей, качаем только надетое
@@ -52,13 +55,13 @@ export class Dresser {
   get items() { const wanted = layers(Outfit.now); if (!this.worn || wanted.every((item) => sheet(this.game, item).ready)) this.worn = wanted; return this.worn; }
   // Герой поверх ролика: тело и вещи своими слоями. Кадры сняты в 2560 на 1440, сцена 1280 на 720
   paint(ctx, name, i) { const frame = name + String(i).padStart(2, "0"); for (const item of [...this.body, ...this.items]) put(ctx, this.game, item, frame, 0.5); }
-  // Собранный кадр, где тело лежит вместе с куском фона
-  frame(name, image) {
-    const items = this.items;
+  // Собранный кадр. image: тело вместе с куском фона. Без него тело тоже слой, а box говорит, какую часть сцены собрать
+  frame(name, image, box = [0, 0, image?.naturalWidth, image?.naturalHeight]) {
+    const items = image ? this.items : [...this.body, ...this.items];
     const key = `${name} ${items}`, old = this.made.findIndex((one) => one.key === key);
     if (old >= 0) { const [one] = this.made.splice(old, 1); this.made.push(one); return one.canvas; }
     const canvas = this.made.length < KEEP ? document.createElement("canvas") : this.made.shift().canvas, ctx = canvas.getContext("2d");
-    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight; ctx.drawImage(image, 0, 0);
+    const size = image ? 1 : SCALE; canvas.width = Math.round(box[2] * size); canvas.height = Math.round(box[3] * size); if (image) ctx.drawImage(image, 0, 0); else ctx.translate(-box[0] * SCALE, -box[1] * SCALE);
     let whole = true;
     for (const item of items) whole = put(ctx, this.game, item, name, SCALE) && whole;
     this.made.push({ key: whole ? key : "", canvas });

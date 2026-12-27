@@ -233,7 +233,6 @@ export const EN = {
   "Что видит камера": "What the camera sees",
 
   // ---------- главный экран ----------
-  "Movemo: упражнения для колена, плеча и пальцев": "Movemo: exercises for the knee, shoulder and fingers",
   "Для работы нужен JavaScript.": "JavaScript is required.",
   "Разделы": "Sections", "Сегодня": "Today", "Прогресс": "Progress", "Программа": "Program", "Назад": "Back",
 
@@ -247,7 +246,6 @@ export const EN = {
 
   "Что тренируем": "What are we training",
 
-  "Как заниматься": "How to train", "С игрой": "With a game",
   "Чем снимать": "Which camera", "Камера ноутбука": "Laptop camera", "Телефон": "Phone",
   "Попробовать без камеры": "Try without a camera",
   "Начать": "Start", "Открыть программу": "Open the program",
@@ -353,7 +351,6 @@ export const EN = {
   "QR-код для телефона": "QR code for the phone", "Готовлю код…": "Preparing the code…",
 
   "Связь без интернета. Телефон и ноутбук должны быть в одной сети Wi-Fi. Телефон скажет, что сертификат неизвестен: нажми «Дополнительно», потом «Перейти на сайт».": "Connection without internet. The phone and the laptop must be on the same Wi-Fi. The phone will say the certificate is unknown: tap “Advanced”, then “Proceed”.",
-  "Movemo: телефон снимает": "Movemo: phone camera",
   "Телефон будет камерой": "Your phone is the camera",
   "Он найдёт тебя или твою ладонь на картинке и покажет на большом экране. Видео идёт туда напрямую, минуя серверы, и нигде не сохраняется.": "It finds you or your palm in the picture and shows it on the big screen. The video goes there directly, bypassing servers, and is not saved anywhere.",
   "Код с большого экрана": "Code from the big screen",
@@ -375,14 +372,13 @@ export const EN = {
   "телефон": "the phone",
   "ноутбук": "the laptop",
   "Разреши доступ, если браузер спросит.": "Allow access if the browser asks.",
-  "Пауза": "Paused",
+  "Пауза": "Pause",
   "Вернись в исходное положение и нажми «Продолжить»": "Return to the starting position and tap “Continue”",
   "Продолжить": "Continue",
   "Пропустить упражнение": "Skip this exercise",
   "Закончить занятие": "End the session",
   "{0} {1} с": "{0} {1} s",
   "{0} из {1}": "{0} of {1}",
-  "Без игры": "No game",
   "Закрыть": "Close",
 
   // ---------- меню, программа, прогресс ----------
@@ -397,7 +393,6 @@ export const EN = {
   "Новый раздел, проверен меньше, чем колено.": "New section, tested less than the knee.",
   "Сканировать QR с экрана": "Scan the QR on the screen",
   "Показать QR для телефона": "Show a QR for the phone",
-  "Меню на телефоне, здесь только игра": "Menu on the phone, only the game here",
   "Раз": "Reps",
   "Делаю это упражнение": "I do this exercise",
   "Не делаю": "Not doing it",
@@ -448,15 +443,13 @@ export const EN = {
   "Камера или модель перестала работать. Проверь интернет и попробуй ещё раз": "The camera or the model stopped working. Check the internet and try again",
 
   // ---------- герой и вещи ----------
-  "Герой": "Hero",
+  "Гардероб": "Wardrobe",
   "Герой в выбранной одежде": "The hero in the chosen outfit",
   "Что надеть": "What to wear",
   "Загружаю вещи": "Loading the items",
   "Вещи не загрузились, проверь интернет": "The items did not load, check the internet",
   "ещё {0}": "{0} to go",
   "Откроется, когда позанимаешься {0}": "Opens after {0} of training",
-  "В этом герой выходит в новых играх: ": "The hero wears this in the new games: ",
-  "попробовать": "try them",
   "Новая вещь": "New item",
   "За следующий день с занятием": "For your next training day",
   "Надеть": "Put it on",
@@ -488,4 +481,15 @@ export const EN = {
   "Походный": "Hiking",
   "Голубь": "Pigeon",
   "Фиолетовый": "Purple",
+
+  // режимы
+  "Режим": "Mode", "Игровой": "Game", "Серьёзный": "Serious", "Язык": "Language",
+  "Как хочешь заниматься?": "How do you want to train?", "Режим можно поменять в настройках.": "You can change the mode in settings.",
+  "Герой, мини-игры и гардероб. Игра идёт, только когда ты делаешь упражнение.": "A hero, mini-games and a wardrobe. The game only moves when you do the exercise.",
+  "Без героя и игр. Камера считает повторы и говорит, что исправить.": "No hero and no games. The camera counts your reps and tells you what to fix.",
+  "В игровом режиме есть герой, мини-игры и гардероб. В серьёзном только упражнения и проверка. Дневник у них общий.": "Game mode has a hero, mini-games and a wardrobe. Serious mode has only the exercises and the form check. Both use the same diary.",
+  "Упражнения под присмотром камеры": "Exercises with a camera coach", "Упражнения на сегодня": "Exercises for today", "{0} подряд": "{0} in a row",
+  // большой экран, которым управляет телефон
+  "Код не получился": "Could not get a code", "Для связи с телефоном нужен интернет. Проверь его и попробуй ещё раз.": "The phone connection needs internet. Check it and try again.",
+  "Результат сохранился на телефоне. Ответь там, болит ли сильнее, чем до занятия.": "The result is saved on your phone. Answer there if it hurts more than before the session.", "К коду для телефона": "Back to the phone code",
 };
