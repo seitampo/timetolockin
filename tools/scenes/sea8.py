@@ -49,8 +49,9 @@ def dress():
     for n,k in(('rope',26),):detail(n,(k,k,k),.7,.03,.25,.85,0)
     detail('nail',(20,)*3,.3,.01,.2)
     detail('crate',(2.2,14,14),.45,.022,.30,.5,.18,5,None,'#a9cbff');detail('crated',(12,12,2.0),.45,.022,.30,.55,.1,5,None,'#8fb6f5');detail('cratew',(9,)*3,.25,.012,.12,.5,.1)
-    detail('rockR',(1.0,1.0,2.6),.9,.35,.34,.9,0,7,(.35,.5,.6));detail('rockR',(4,4,7),.5,.10,.12,.9,0)
-    for n in('grassR','grassR2','bush','bush2'):detail(n,(2.6,)*3,.9,.30,.30,.85,0,6,None,None,.4)
+    detail('rockR',(2.2,2.2,3),.5,.06,.16,.85,0);detail('rockR2',(2.2,2.2,3),.5,.06,.16,.85,0)
+    for n in('bush','bush2'):detail(n,(2.6,)*3,.9,.30,.30,.85,0,6,None,None,.4)
+    detail('grassR',(1.4,)*3,.5,.10,.16,.85,0,5,None,None,.3)
     detail('sandR',(5,5,5),.5,.08,.13,.95,0);detail('hw',(3,3,3),.3,.05,.10,.8);detail('hr',(1.2,9,9),.6,.12,.25,.6,.1);detail('palmt',(5,5,1.0),.7,.12,.35,.8);detail('lw',(3,)*3,.25,.04,.10,.6);detail('lr',(3,)*3,.25,.04,.15,.5,.2)
     for n in('bed','rk','rk2'):detail(n,(3.2,)*3,.6,.08,.22,.9)
     for n in('weed','weed2'):detail(n,(5,5,1.4),.4,.04,.35,.45,.3)
@@ -64,7 +65,7 @@ def dress():
         def fn(n,l,k):
             t=n.new('ShaderNodeTexCoord');m=n.new('ShaderNodeMapping');m.inputs['Scale'].default_value=sc_;l.new(t.outputs['Object'],m.inputs[0]);z=n.new('ShaderNodeTexNoise');z.inputs['Scale'].default_value=1;z.inputs['Detail'].default_value=6;z.inputs['Distortion'].default_value=.6;l.new(m.outputs[0],z.inputs[0]);r=n.new('ShaderNodeMapRange');r.interpolation_type='SMOOTHSTEP';r.inputs[1].default_value=lo;r.inputs[2].default_value=hi;l.new(z.outputs[0],r.inputs[0]);e=n.new('ShaderNodeSeparateXYZ');l.new(t.outputs['Generated'],e.inputs[0]);g=math_(n,l,'MULTIPLY',math_(n,l,'MULTIPLY',e.outputs[2],math_(n,l,'SUBTRACT',1.0,e.outputs[2])),4.0);return math_(n,l,'MULTIPLY',math_(n,l,'MULTIPLY',r.outputs[0],g),k)
         return glowmat(col,st,fn)
-    for (x0,x1,z0,z1),st,sd in(((-60,60,9,24),.34,3),((-60,60,20,44),.30,8)):
+    for (x0,x1,z0,z1),st,sd in(((-130,130,9,24),.34,3),((-130,130,20,44),.30,8)):
         o=mesh('cirrus',[(x0,119,z0),(x1,119,z0),(x1,119,z1),(x0,119,z1)],[(0,1,2,3)],cir(f'cir{sd}','#ffe6d2',st,(.028,1,.24+.02*sd),.50,.78));ghost(o)
     # под водой вдали: силуэты скал и водорослей в дымке
     for k,(y,cols,seed) in enumerate(((8.85,['#1c7fb0','#2aa3c6'],2),(8.7,['#14699c','#2391b8'],9))):
@@ -73,7 +74,7 @@ def dress():
         for i in range(16):x=q.uniform(-14,12);hh=q.uniform(1.0,2.4);ghost(tube([(x+.22*math.sin(j*1.3+i),y-.06,-3.8+hh*j/5) for j in range(6)],.10,m,radii=[1,1.2,1.1,.9,.6,.15]))
     b1,b2=mat('bl1','#58c63e',.7),mat('bl2','#9be45a',.7)
     for m in(b1,b2):m.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value=srgb('#7bd94c');m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=.05
-    bpy.context.view_layer.update();blades([o for o in C.objects if o.name.startswith('cap')],5200,.34,(b1,b2))
+    bpy.context.view_layer.update();blades([o for o in C.objects if o.name.startswith('cap')],11000,.15,(b1,b2),1,.12)
     # ящик: гвозди, медные уголки, верёвочные ручки
     br=mat('cbr','#d99a35',.32,.85);detail('cbr',(9,)*3,.3,.01,.35);x,y,z=CX,-.35,Z
     for s in(-1,1):
@@ -139,7 +140,7 @@ def main(what,frames,q,pc):
     world(1.15);crate();dress();c=camera((-1.4,-20,2.3),(-1.4,0,2.3),46);c.data.shift_y=-.055;c.data.dof.use_dof=True;c.data.dof.focus_distance=20;c.data.dof.aperture_fstop=1.1;
     if what in('bg','foam','burst','door'):light()
     bpy.context.view_layer.update();tips={}
-    if what=='bg':r.resolution_x=3200;c.data.sensor_width=45;c.data.shift_y=-.044;shot('bg00');return
+    if what=='bg':r.resolution_x=3200;c.data.sensor_width=45;c.data.shift_y=-.044;[border(tuple(map(float,b.split(',')))) for b in(os.environ.get('CROP'),) if b];shot('bg00');return
     if what=='foam' or what=='burst':
         border(BOX['foam']);r.film_transparent=True;n0=set(C.objects)
         for o in n0:

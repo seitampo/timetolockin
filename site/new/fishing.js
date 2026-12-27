@@ -1,6 +1,6 @@
 // «Что клюнуло?», разгибание ноги сидя. Герой мечтает о рыбе, а ловит хлам. Выпрямляешь ногу: удочка гнётся, тень поднимается.
 // Держишь: вода кипит. Опустил: улов вылетает на леске и падает в ящик. Последним он вытаскивает холодильник, а рыба в нём.
-import { Confetti, Frames, H, W, cover, dim, loading, near, preparing, reach } from "./frames.js";
+import { Confetti, Frames, H, W, cover, dim, loading, near, pace, preparing, reach } from "./frames.js";
 import { BOX, TIPS } from "./tips.js";
 import { Dresser } from "./wear.js";
 
@@ -21,11 +21,13 @@ const HANG = 0.75, DROP = 0.95, LAND = 1.25, FRIDGE = { hang: 1, drop: 1.05, lan
 function shore(ctx, y) { ctx.beginPath(); for (let i = -12; i <= 9; i += 0.25) ctx.lineTo(...place(i, wave(i) - 0.05, -2.43)); ctx.lineTo(W + 250, y); ctx.lineTo(-250, y); ctx.clip(); }
 
 export class FishingGame {
+  static fetch() { return frames.fetch(); }
   static load() { return frames.load(); }
+  static free() { frames.free(); }
   constructor() { this.time = 0; this.pull = 0; this.shade = 1; this.whip = null; this.fly = null; this.crate = []; this.sad = 0; this.slack = 0; this.rest = 0; this.confetti = new Confetti(); this.world = {}; frames.load(); }
 
   ownPrep = true;                                                        // подготовку показываем сами, поверх сцены
-  ratio = 2.5;
+  get ratio() { return pace.ratio; }
   finale = 5600;
 
   onEvent(event) {
@@ -36,7 +38,7 @@ export class FishingGame {
 
   draw(ctx, w, h, dt, coach) {
     if (!frames.ready) { frames.load(); loading(ctx, w, h); return; }
-    this.time += dt;
+    this.time += dt; pace.tick(dt);
     const working = coach && coach.phase === "work", tight = working && (coach.step === "hold" || (coach.step === "back" && coach.attempt?.hit));   // тянем, пока улов не вынырнул
     const fridge = this.fly?.fridge ? this.fly.t : 0, stands = fridge > FRIDGE.land, big = coach && coach.repsDone === coach.targetReps - 1 ? 1.3 : 1;
     if (this.whip === null || (working && coach.step === "up" && this.whip > 0.7)) { this.whip = null; this.pull = near(this.pull, tight ? 1 : reach(coach, this.time), dt, 12); }
@@ -113,7 +115,7 @@ export class FishingGame {
     for (const { item, at: [x, z], bounce } of list.sort((a, b) => b.at[1] - a.at[1])) this.sprite(ctx, frames.images.item[item], place(CRATE + x, FLOOR + z + bounce, -0.4), 2.6 * 0.52 * unit(-0.4), x * 0.7);
     if (falling && this.fly.t > LAND + 0.5) this.land();
     if (!this.crate.length && !falling) return;
-    const [x0, y0] = place(CRATE - 0.81, FLOOR + 0.95, -0.92), [x1, y1] = place(CRATE + 0.81, FLOOR + 0.02, -0.92), k = frames.images.bg[0].naturalWidth / (W + 2 * SIDE);
+    const [x0, y0] = place(CRATE - 0.81, FLOOR + 0.95, -0.92), [x1, y1] = place(CRATE + 0.81, FLOOR + 0.02, -0.92), k = frames.images.bg[0].width / (W + 2 * SIDE);
     ctx.drawImage(frames.images.bg[0], (x0 + SIDE) * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
   }
 

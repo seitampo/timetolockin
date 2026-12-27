@@ -24,6 +24,7 @@ Store.save = () => {}; Store.data = { players: [], current: null, muted: Store.d
 Store.addPlayer("Проба", "right");
 
 function start(game, practice) {
+  for (const { Game } of LIST) if (Game !== game.Game) Game.free();
   $("gameName").textContent = game.name; $("how").src = `how/${game.id}.svg`;
   return startWorkout({ practice, view: "game", pain: null, only: game.id });
 }
@@ -66,5 +67,5 @@ addEventListener("mouseup", () => { Practice.pressed = false; });
 addEventListener("blur", () => { Practice.pressed = Practice.mistake = false; });
 
 menu();
-for (const { Game } of LIST) Game.load();                               // качаем заранее, чтобы игра началась сразу
+LIST.reduce((before, { Game }) => before.then(() => Game.fetch()), Promise.resolve());       // качаем заранее, чтобы игра началась сразу. Распаковывается только та, что выбрали
 requestAnimationFrame(frame);

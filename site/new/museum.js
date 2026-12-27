@@ -1,22 +1,25 @@
 // «Ночь в музее», приседание. Присел: герой прячется за тумбой. Держишь: луч камеры проходит мимо. Встал: перебегает дальше.
 // Перебежка заканчивается ровно той же картинкой, с которой началась, поэтому залы идут один за другим. После последнего повтора герой добегает до алмаза и выхода.
-import { Clip, Confetti, Frames, H, W, cover, dim, loading, near, reach } from "./frames.js";
+import { Clip, Confetti, Frames, H, W, cover, dim, loading, near, pace, reach } from "./frames.js";
+import { AIM, PATH } from "./glide.js";
 import { BOX } from "./tips.js";
 import { Dresser } from "./wear.js";
 
-const frames = new Frames({ home: 1, low: 24, idle: 16, err: 1, head: 33, beam: 16 }, new Dresser("museum"), ["low", "idle", "err"]), run = new Clip("run"), final = new Clip("final");
+const frames = new Frames({ home: 1, low: 24, idle: 16, err: 1, head: 33, beam: 16 }, new Dresser("museum"), ["low", "idle", "err"], { run: 48, final: 90 }), run = new Clip("run"), final = new Clip("final");
 const { low: HERO, head: HEAD } = BOX;                                   // где на сцене лежат вырезанные куски
 
 export class MuseumGame {
+  static fetch() { return Promise.all([frames.fetch(), run.fetch(), final.fetch()]); }
   static load() { return Promise.all([frames.load(), run.load(), final.load()]); }
+  static free() { for (const part of [frames, run, final]) part.free(); }
   constructor() { this.time = 0; this.low = 0; this.beam = 0; this.light = 0; this.running = false; this.sad = 0; this.end = 0; this.confetti = new Confetti(); this.world = {}; MuseumGame.load(); }
 
   ownPrep = true;                                                        // подготовку показываем сами, поверх сцены
-  ratio = 2.5;                                                           // на телефоне экран плотный, рисуем чётче обычного
+  get ratio() { return pace.ratio; }                                     // на телефоне экран плотный, рисуем чётче обычного
   finale = 5600;                                                         // мс на концовку
 
-  // Едет вся картинка: зал роликом, герой в своей одежде кадрами поверх
-  moving(ctx, name, clip, last) { clip.draw(ctx); frames.dresser.paint(ctx, name, Math.min(last, clip.frame)); }
+  // Едет вся картинка: зал роликом, герой в своей одежде кадрами поверх. Пока ролик не показал первый кадр, под героем тот же зал картинкой
+  moving(ctx, name, clip) { if (!clip.draw(ctx)) frames.draw(ctx, "home", 0); frames.over(ctx, name, PATH[name], clip.frame); }
 
   onEvent(event) {
     if (event.type === "rep") this.running = run.play();
@@ -25,7 +28,7 @@ export class MuseumGame {
 
   draw(ctx, w, h, dt, coach) {
     if (!frames.ready) { frames.load(); loading(ctx, w, h); return; }
-    this.time += dt;
+    this.time += dt; pace.tick(dt);
     const goal = reach(coach, this.time), working = coach && coach.phase === "work", holding = working && coach.step === "hold", hidden = working && coach.step === "back" && coach.attempt?.hit;
     this.low = near(this.low, this.running ? 0 : goal, dt, 14); this.sad = near(this.sad, coach?.mistake ? 1 : 0, dt, 9);
     if (this.finished) this.end += dt;
@@ -36,18 +39,21 @@ export class MuseumGame {
     this.light = near(this.light, working && !this.running && !hidden && !coach.mistake ? 1 : 0, dt, 6);
 
     ctx.save(); cover(ctx, w, h, 0.37 + 0.38 * Math.max(0, Math.min(1, (this.end - 1.6) / 1.4)));       // на узком экране в конце едем за героем к двери
-    frames.draw(ctx, "home", 0);
-    if (this.finished) this.moving(ctx, "final", final, 89);
+    if (this.finished) this.moving(ctx, "final", final);
     else if (this.running) {
       run.video.playbackRate = coach?.mistake ? 3 : working && coach.step !== "down" && coach.progress > 0.4 ? 2 : 1;           // уже приседаешь снова или ошибся: добегает быстрее
-      this.moving(ctx, "run", run, 47);
-      if (run.over) { this.running = false; this.beam = 0; }
+      this.moving(ctx, "run", run);
+      if (run.over) { this.running = false; this.beam = 0; run.rewind(); }
     } else {
+      frames.draw(ctx, "home", 0);
       if (this.low < 0.02) frames.draw(ctx, "idle", this.time * 11, HERO, { loop: true, smooth: true }); else frames.draw(ctx, "low", this.low * 23, HERO, { smooth: true });
       if (this.sad > 0.02) frames.draw(ctx, "err", 0, [HERO[0] + Math.sin(this.time * 40) * 12 * this.sad * (1 - this.sad), ...HERO.slice(1)], { alpha: this.sad });
     }
-    if (this.light > 0.01) { ctx.globalCompositeOperation = "lighter"; frames.draw(ctx, "beam", this.beam * 15, undefined, { alpha: this.light * 0.8, smooth: true }); ctx.globalCompositeOperation = "source-over"; }
-    if (this.end < 1) frames.draw(ctx, "head", this.light > 0.3 ? this.beam * 31 : 32, [HEAD[0], -HEAD[3] * this.end ** 2, HEAD[2], HEAD[3]]);       // в последнем зале камеры нет, она уезжает вверх
+    if (this.light > 0.01) { ctx.globalCompositeOperation = "lighter"; frames.swing(ctx, "beam", this.beam * 15, [0, 0, W, H], AIM.at, AIM.beam, { alpha: this.light * 0.8, add: true }); ctx.globalCompositeOperation = "source-over"; }
+    if (this.end < 1) {
+      const up = HEAD[3] * this.end ** 2, box = [HEAD[0], -up, HEAD[2], HEAD[3]];
+      if (this.light > 0.3) frames.swing(ctx, "head", this.beam * 31, box, [AIM.at[0], AIM.at[1] - up], AIM.head); else frames.draw(ctx, "head", 32, box);
+    }       // в последнем зале камеры нет, она уезжает вверх
     if (this.end > 3.2) this.confetti.draw(ctx, dt);
     ctx.restore();
     dim(ctx, w, h, this.sad);
