@@ -4,6 +4,7 @@ import { AREAS, EXERCISES, areaOf, errorName, sideName } from "../exercises.js";
 import { Dates, Store, daysThisWeek, diaryCsv, examplePlayer, failsIn, isBackup, repsIn, streak, trainedDays, upgrade, weekOf } from "../storage.js";
 import { button, choice, el, go, heading, icon, page, panel, plural, saveFile, show } from "../dom.js";
 import { legend, lineChart, svg } from "../charts.js";
+import { nextCard } from "./hero.js";
 import { weekStrip } from "./home.js";
 import { areaTabs } from "./program.js";
 
@@ -29,7 +30,7 @@ function overview(exercise) {
 
   show("progress", "progress", top, el("div", { class: "columns" },
     el("section", {}, el("p", { class: "thisWeek" }, el("b", {}, String(days)), plural(days, t`день с занятиями на этой неделе`, t`дня с занятиями на этой неделе`, t`дней с занятиями на этой неделе`).replace(/^\d+ /, "")), weekStrip(player, Dates.key()),
-      el("p", { class: "streak" }, row ? t`${plural(row, t`день`, t`дня`, t`дней`)} подряд. Один пропуск серию не сбивает.` : t`Серия начнётся с первого занятия.`)),
+      el("p", { class: "streak" }, row ? t`${plural(row, t`день`, t`дня`, t`дней`)} подряд. Один пропуск серию не сбивает.` : t`Серия начнётся с первого занятия.`), nextCard(player)),
     el("section", {}, el("h2", {}, GOAL[exercise].bars), bars(angles(sessions, exercise)[0], exercise),
       choice(t`Упражнение`, area.order.map((id) => [id, EXERCISES[id].name]), exercise, overview))),
   button([t`Все занятия`, icon("right")], () => render(player, exercise), "all"));

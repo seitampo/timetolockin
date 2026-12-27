@@ -4,7 +4,8 @@ import { CONFIG } from "../config.js";
 import { AREAS, EXERCISES, areaOf, sideName } from "../exercises.js";
 import { Dates, Store, daysThisWeek, failsIn, repsIn, todayPlan } from "../storage.js";
 import { HANDHELD, button, el, go, heading, icon, page, panel, plural, show } from "../dom.js";
-import { weekStrip } from "./home.js";
+import { prizeFor } from "../wardrobe.js";
+import { prizeCard } from "./hero.js";
 
 function painScale(label, onpick) {
   const box = el("div", { class: "scale", role: "group", "aria-label": label });
@@ -57,6 +58,7 @@ export function openResult(session, { practice, finished, notice }) {
       notice ? el("p", { class: "notice" }, notice) : null,
       cards.length ? el("ul", { class: "results" }, cards) : null,
       focus ? el("p", {}, focus) : null,
+      saved ? prizeCard(prizeFor(player, session), true) : null,
       practice || !(reps || fails || session.stopped) ? null : el("div", {}, el("h2", {}, area.after), painScale(t`Боль после занятия от 0 до 10`, pick), advice),
       button(t`На главную`, go.home, "primary")));
 }
