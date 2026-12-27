@@ -2,6 +2,7 @@
 import { t } from "../i18n.js";
 import { AREAS, EXERCISES, sideName } from "../exercises.js";
 import { Dates, Store, planMinutes, todayPlan, trainedArea, trainedDays, weekOf } from "../storage.js";
+import { heroScene } from "./hero.js";
 import { pairButton } from "./screen.js";
 import { HANDHELD, button, choice, el, go, heading, icon, picture, plural, serious, show, storageNotice, view } from "../dom.js";
 
@@ -14,7 +15,7 @@ export function openHome() {
   const note = done ? t`На сегодня всё. ${area.later}` : resting ? Store.guest ? t`Сегодня отдых. Серия не сгорит.` : t`Сегодня отдых: вчера было больно. Серия не сгорит.` : area.isNew ? t`Новый раздел, проверен меньше, чем колено.` : null;
   const keys = Object.keys(AREAS), turn = (by) => { player.area = keys[(keys.indexOf(player.area) + by + keys.length) % keys.length]; Store.save(); openHome(); document.querySelectorAll(".area button")[by < 0 ? 0 : 1].focus(); };
 
-  show("home", "home", serious() ? todayList(player, items) : el("div", { class: "scene" }), el("div", { class: "side" },
+  show("home", "home", serious() ? todayList(player, items) : heroScene("room"), el("div", { class: "side" },
     el("div", { class: "area" }, button(icon("left"), () => turn(-1), "", { "aria-label": t`Предыдущий раздел` }), el("div", {}, heading(area.name), el("p", {}, lead)), button(icon("right"), () => turn(1), "", { "aria-label": t`Следующий раздел` })),
     note && el("p", { class: "note" }, note), storageNotice(),
     items.length ? [

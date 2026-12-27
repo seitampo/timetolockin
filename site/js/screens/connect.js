@@ -2,6 +2,7 @@
 import { LANG, t } from "../i18n.js";
 import { qrcode } from "../../vendor/qrcode.js";
 import { button, el, heading, icon, logo, show } from "../dom.js";
+import { heroScene } from "./hero.js";
 
 function qrPicture(text) {
   const qr = qrcode(0, "M"); qr.addData(text); qr.make();
@@ -15,7 +16,7 @@ function qrPicture(text) {
 // Возвращает функцию, которую надо вызвать, когда готов адрес link.url
 export function openConnect(link, onback, { menu = false, known = false, kind = "pose" } = {}) {
   const place = el("div", { class: "code" }, el("p", { class: "lead", role: "status" }, t`Готовлю код…`));
-  show("connect", null, el("div", { class: "scene" }), el("div", { class: "side" }, el("div", { class: "row spread" }, logo(), button([icon("left"), t`Назад`], onback, "back")), heading(t`Наведи камеру телефона`), place,
+  show("connect", null, heroScene("call"), el("div", { class: "side" }, el("div", { class: "row spread" }, logo(), button([icon("left"), t`Назад`], onback, "back")), heading(t`Наведи камеру телефона`), place,
     el("p", { class: "small" }, known ? t`Телефон, который здесь уже подключали, найдёт экран сам: открой на нём Movemo.` : menu ? t`После этого здесь появится твоё меню. Выбирать можно и тут, и на телефоне.` : kind === "hand" ? t`Потом поставь телефон в полуметре от себя, чтобы он видел ладонь.` : t`Потом поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.`)));
   return () => {                                       // телефон, на котором язык ещё не выбирали, откроется на том же языке. Буква h в конце ссылки говорит ему сразу загрузить модель кисти
     const [address, code] = (menu ? link.appUrl : link.url).split("#");
