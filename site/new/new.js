@@ -29,11 +29,11 @@ function start(game, practice) {
 function wardrobe() {
   const slot = ({ id, name, items }) => {
     const row = el("div", { class: "things", role: "group", "aria-label": name });
-    const draw = () => row.replaceChildren(...items.map(([item, title]) => button([el("img", { src: `img/wear/icon-${item}.webp`, alt: "" }), title], () => { Outfit.wear(id, item); draw(); row.querySelector('[aria-pressed="true"]').focus(); }, "", { "aria-pressed": String(Outfit.now[id] === item) })));
+    const draw = () => row.replaceChildren(...items.map(([item, title]) => button([item ? el("img", { src: `img/wear/icon-${item}.webp`, alt: "" }) : el("i", { class: "none" }), title], () => { Outfit.wear(id, item); draw(); row.querySelector('[aria-pressed="true"]').focus(); }, "", { "aria-pressed": String(Outfit.now[id] === item) })));
     draw(); return el("div", {}, el("h3", {}, name), row);
   };
   return el("section", { class: "panel wardrobe" }, el("canvas", { id: "mirror", role: "img", "aria-label": "Герой в выбранной одежде" }),
-    el("div", {}, el("h2", {}, "Одень героя"), ...SLOTS.map(slot), el("p", { class: "small" }, "В рыбалке герой уже выходит в этом. Музей переделываем.")));
+    el("div", {}, el("h2", {}, "Одень героя"), ...SLOTS.map(slot), el("p", { class: "small" }, "В этом герой выйдет в обеих играх.")));
 }
 function drawMirror(time) {
   const canvas = $("mirror"); if (!canvas || $("page").hidden) return;

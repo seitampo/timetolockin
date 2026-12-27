@@ -5,11 +5,11 @@
 .pick li > div { padding: 20px 24px 24px; } .pick h2 { margin: 0 0 6px; } .pick p { margin: 0 0 16px; } .pick .choice { margin-bottom: 16px; }
 
 /* Гардероб: герой и вещи */
-.wardrobe { display: grid; grid-template-columns: minmax(240px, 42%) 1fr; gap: clamp(18px, 2.4vw, 34px); padding: 0; overflow: hidden; } .wardrobe > div { padding: 24px 24px 24px 0; } .wardrobe h2 { margin: 0 0 12px; } .wardrobe h3 { margin: 0 0 6px; font-size: 16px; }
-#mirror { display: block; width: 100%; height: 100%; min-height: 380px; background: #f7b27a; }
-.things { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } .things button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 132px; padding: 8px 8px 10px; border-radius: 18px; background: var(--soft); color: var(--ink); font-size: 15px; line-height: 1.2; border: 3px solid transparent; } .things img { width: 84px; height: 84px; object-fit: contain; }
+.wardrobe { display: grid; grid-template-columns: minmax(240px, 42%) 1fr; gap: clamp(18px, 2.4vw, 34px); padding: 0; overflow: clip; } .wardrobe > div { padding: 24px 24px 24px 0; } .wardrobe h2 { margin: 0 0 12px; } .wardrobe h3 { margin: 0 0 6px; font-size: 16px; }
+#mirror { display: block; position: sticky; top: 0; width: 100%; height: min(100%, 100vh); min-height: 380px; background: #f7b27a; }
+.things { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } .things button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 118px; padding: 8px 6px 10px; border-radius: 18px; background: var(--soft); color: var(--ink); font-size: 15px; line-height: 1.2; border: 3px solid transparent; } .things img { width: 84px; height: 84px; object-fit: contain; } .things .none { width: 40px; height: 40px; margin: 19px; border: 3px solid currentColor; border-radius: 50%; opacity: .35; background: linear-gradient(45deg, transparent 46%, currentColor 46% 54%, transparent 54%); }
 .things [aria-pressed="true"] { border-color: var(--ink); background: #fff; }
-@media (max-width: 640px) { .wardrobe { grid-template-columns: 1fr; } #mirror { height: 320px; min-height: 0; } .wardrobe > div { padding: 0 18px 20px; } .things button { width: calc(50% - 5px); } }
+@media (max-width: 640px) { .wardrobe { grid-template-columns: 1fr; overflow: visible; } #mirror { height: 300px; min-height: 0; z-index: 1; border-radius: 0 0 24px 24px; } .wardrobe > div { padding: 0 18px 20px; } .things button { width: calc(50% - 5px); } }
 
 /* Игра на весь экран, надписи поверх картинки */
 #play { display: block; padding: 0; background: #1a1650; color: #fff; user-select: none; -webkit-user-select: none; }

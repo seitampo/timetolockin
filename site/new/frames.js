@@ -1,14 +1,17 @@
 // Общее для новых игр: готовые кадры из Blender, показ нужного кадра и подгонка картинки под экран.
 // Живого 3D в браузере нет, поэтому игра идёт и на слабом телефоне.
 export const W = 1280, H = 720;                                          // размер сцены, в этих координатах всё и рисуем
-const url = (name) => new URL(`img/${name}.webp`, import.meta.url).href;
+// Кадры лежат в двух размерах: 2560 для ноутбука и телевизора, 1600 для телефона и планшета, чтобы хватало памяти
+const SMALL = matchMedia("(pointer: coarse)").matches || Math.max(screen.width, screen.height) * devicePixelRatio < 1700;
+export const SCALE = SMALL ? 0.625 : 1;                                 // во сколько раз картинки меньше снятых
+export const file = (name) => new URL(`img/${SMALL ? "s/" : ""}${name}`, import.meta.url).href;
 
 export class Frames {
   constructor(sets, dresser = null, dressed = []) { this.dresser = dresser; this.dressed = new Set(dressed); this.sets = sets; this.images = {}; this.ready = false; }     // sets: { low: 24 } это low00 ... low23, dressed: наборы, где на героя надо надеть вещи
   load() {
     this.loading ??= Promise.all(Object.entries(this.sets).flatMap(([name, count]) => {
       this.images[name] = [];
-      return Array.from({ length: count }, async (_, i) => { const image = new Image(); image.src = url(`${name}${String(i).padStart(2, "0")}`); await image.decode(); this.images[name][i] = image; });
+      return Array.from({ length: count }, async (_, i) => { const image = new Image(); image.src = file(`${name}${String(i).padStart(2, "0")}.webp`); await image.decode(); this.images[name][i] = image; });
     })).then(() => this.dresser?.load()).then(() => { this.ready = true; }, () => { this.loading = null; });          // не скачалось: следующий кадр попробует ещё раз
     return this.loading;
   }
@@ -29,7 +32,7 @@ export class Clip {
     this.loading ??= (async () => {
       const video = document.createElement("video"), type = video.canPlayType('video/mp4; codecs="avc1.640028"') ? "mp4" : "webm";
       video.muted = video.playsInline = true; video.preload = "auto";
-      const answer = await fetch(new URL(`img/${this.name}.${type}`, import.meta.url)); if (!answer.ok) throw new Error(answer.status);
+      const answer = await fetch(file(`${this.name}.${type}`)); if (!answer.ok) throw new Error(answer.status);
       video.src = URL.createObjectURL(await answer.blob()); video.load(); this.video = video;
       const seen = (_, about) => { this.shown = about.mediaTime; video.requestVideoFrameCallback(seen); }; video.requestVideoFrameCallback?.(seen);
     })().catch(() => { this.loading = null; });
