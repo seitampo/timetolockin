@@ -19,8 +19,8 @@ export function openSides(ondone) {
   const toggle = el("div", { class: "toggle", role: "group", "aria-label": t`Режим`, onkeydown: (e) => { const i = ["ArrowLeft", "ArrowRight"].indexOf(e.key); if (i >= 0) { pick(sides[i].dataset.side); sides[i].focus(); } } }, el("i", { "aria-hidden": "true" }), sides);
 
   Look.now = null;
-  show("sides", null, box, el("div", { class: "above" }, logo(), el("div", { class: "row" }, HANDHELD ? null : button([icon("qr"), t`Показать QR для телефона`], go.screen, "dark"), languageChoice())),
-    el("div", { class: "pick" }, el("div", {}, heading(t`Как хочешь заниматься?`), about), toggle, next, storageNotice()));
+  show("sides", null, box, el("div", { class: "above" }, logo()),
+    el("div", { class: "pick" }, el("div", {}, heading(t`Как хочешь заниматься?`), about), toggle, next, el("div", { class: "extra" }, languageChoice(), HANDHELD ? null : button([icon("qr"), t`Показать QR для телефона`], go.screen)), storageNotice()));
   turn = new Turn(box);
   // По самой картинке можно провести пальцем
   let from = null;
