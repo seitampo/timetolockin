@@ -1,4 +1,4 @@
-// Проба двух новых игр отдельной страницей. Занятие ведёт тот же код, что и в приложении (workout.js),
+// Проба новых игр отдельной страницей. Занятие ведёт тот же код, что и в приложении (workout.js),
 // здесь меняются только картинки игр и меню. Дневник не трогаем: играет временный человек, и ничего не сохраняется.
 import { $, button, choice, el, go, heading, show } from "../js/dom.js";
 import { EXERCISES } from "../js/exercises.js";
@@ -7,11 +7,13 @@ import { Store } from "../js/storage.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
 import { FishingGame } from "./fishing.js";
+import { HelicopterGame } from "./helicopter.js";
 import { preparing } from "./frames.js";
 
 const LIST = [
   { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше." },
   { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды." },
+  { id: "arm_side", name: "Спасатель", Game: HelicopterGame, cover: "img/cover-helicopter.webp", text: "Рука в сторону. Поднял руку, и вертолёт взлетел. Держишь, и кот переходит с крыши в кабину." },
 ];
 
 // Наряд герой берёт из гардероба приложения, и только те вещи, что открыты по дневнику
@@ -33,7 +35,7 @@ function drawHow() {
 function menu() {
   const card = (game) => el("li", {}, el("img", { src: game.cover, alt: "" }), el("div", {},
     el("h2", {}, game.name), el("p", {}, game.text),
-    EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
+    game.id === "arm_side" ? choice("Какая рука", [["right", "Правая рука"], ["left", "Левая рука"]], Store.player.arm, (arm) => { Store.player.arm = arm; }) : EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
     el("div", { class: "row" }, button("Играть", () => start(game, false), "primary"), button("Без камеры", () => start(game, true)))));
   const phone = choice("Чем снимать", [[false, "Камера этого устройства"], [true, "Телефон снимает, игра здесь"]], Store.data.phone, (on) => { Store.data.phone = on; });
   show("page", null, el("div", { class: "sheet" }, el("header", {}, heading("Проба новых игр")), el("div", { class: "row" }, phone), el("ul", { class: "pick" }, LIST.map(card)),

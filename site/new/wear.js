@@ -39,14 +39,16 @@ const PACK = (game) => TV && game === "museum";                           // т�
 const pack = (game, item) => `wear/${game}-${item}.pack`, names = (game, item) => Object.keys(WEAR[game][item]).filter((key) => key !== "sheets");
 export class Dresser {
   constructor(game) { this.game = game; this.body = WEAR[game].body ? ["body"] : []; }
-  fetch() { return Promise.all([...this.body, ...layers(Outfit.now)].flatMap((item) => PACK(this.game) ? [download(pack(this.game, item))] : Array.from({ length: WEAR[this.game][item].sheets }, (_, i) => download(`wear/${this.game}-${item}-${i}.webp`)))); }
+  fetch() { return Promise.all([...this.body, ...this.worn].flatMap((item) => PACK(this.game) ? [download(pack(this.game, item))] : Array.from({ length: WEAR[this.game][item].sheets }, (_, i) => download(`wear/${this.game}-${item}-${i}.webp`)))); }
+  // mirror: игра показывает сцену зеркально, и майка 23 нужна с обратными цифрами, тогда на экране они читаются верно
+  get worn() { return layers(Outfit.now).map((item) => this.mirror && item === "m23" && WEAR[this.game].m23l ? "m23l" : item); }
   forget() { forget((name) => name.startsWith(`wear/${this.game}-`)); }
-  get look() { return layers(Outfit.now).join(); }
+  get look() { return this.worn.join(); }
   // Собираем героя в наряде заранее на несколько больших холстов, во время игры остаётся показать кусок.
   // sets: { low: 24 } кадры, снятые вместе с куском фона. clips: { run: 48 } герой без фона, для роликов.
   // Возвращает для каждого кадра его части [холст, слева, сверху, ширина, высота, место]. Место для sets это рамка в долях кадра и сколько точек снизу заходит под следующую полосу, для clips точка на сцене 1280 на 720
   async bake(sets, clips) {
-    const worn = layers(Outfit.now), items = [...this.body, ...worn], jobs = [], made = new Map(), all = WEAR[this.game], down = (v) => Math.floor(v * SCALE), up = (v) => Math.ceil(v * SCALE);
+    const { worn } = this, items = [...this.body, ...worn], jobs = [], made = new Map(), all = WEAR[this.game], down = (v) => Math.floor(v * SCALE), up = (v) => Math.ceil(v * SCALE);
     // Кусок фона вокруг героя не храним: берём полосы, где кадр отличается от фона, и добавляем к ним вещи
     for (const [name, count] of Object.entries(sets)) for (let i = 0; i < count; i += 1) {
       const frame = name + number(i), [W, H, rows] = TRIM[this.game][frame], at = worn.map((item) => all[item][frame]).filter(Boolean), strips = [];

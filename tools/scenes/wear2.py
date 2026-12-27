@@ -42,10 +42,10 @@ def copy(h,name,m=None,grow=0):
         for v,n in zip(d.vertices,N):v.co+=n*grow
     return link(bpy.data.objects.new('copy',d))
 
-def m23(h):
+def m23(h,mirror=False):
     c=m_('w23','#fff6e6',.55);O=[on(h,copy(h,n),'Torso') for n in('Red jersey','Neckline','Sleeve binding.L','Sleeve binding.R')];hit=rays([o for o in h.parts if o.name=='Red jersey'])
     t=bpy.data.curves.new('t23','FONT');t.body='23';t.font=bpy.data.fonts.load(__import__('os').path.abspath('LiberationSans-Bold.ttf'),check_existing=True);t.size=.46;t.align_x='CENTER';t.align_y='CENTER';t.extrude=.014;t.bevel_depth=.004;t.offset=.004;t.space_character=1.06
-    o=link(bpy.data.objects.new('t23',t),c);o.rotation_euler=(R(90),0,0);o.location=(0,-1,1.555);o=flatten(o)
+    o=link(bpy.data.objects.new('t23',t),c);o.rotation_euler=(R(90),0,0);o.location=(0,-1,1.555);o.scale.x=-1 if mirror else 1;o=flatten(o)
     for v in o.data.vertices:g=hit((v.co.x,-2,v.co.z),(0,1,0));v.co.y=g[0].y-.012+(v.co.y+1)
     O.append(on(h,o,'Torso'))
     for z in(1.315,1.365):
