@@ -28,6 +28,6 @@ export function openProgram() {
   show("program", "program", el("div", { class: "title" }, heading(t`Программа`), areaTabs(player.area, (key) => { player.area = key; openProgram(); })),
     el("ul", { class: `program${area.order.length < 3 ? " two" : ""}` }, area.order.map(card)),
     el("div", { class: "below" }, el("div", {}, el("p", { class: "label" }, area.train), choice(area.train, area.options.map(([key]) => [key, capital(area.sides[key])]), player[area.side], (side) => { player[area.side] = side; refresh(); })),
-      el("div", {}, minutes, el("p", { class: "small" }, t`Врач назначил другие числа? Поставь их здесь. Числа в программе временные, врач их ещё не проверил.`))));
+      el("div", {}, minutes, el("p", { class: "small" }, t`Врач назначил другие числа? Поставь их здесь. Числа в программе временные, врач их не проверял.`))));
   refresh();
 }
