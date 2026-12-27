@@ -31,7 +31,7 @@ def solid(sets):
             x,y=max(0,int(xs[0])-4)//8*8,max(0,int(ys[0])-4)//8*8;out[name(f)]=[w,h,x,y,min(w,int(xs[-1])+5)-x,min(h,int(ys[-1])+5)-y]
     return out
 museum=scene('home00.webp',0,B['low'],['low','idle','err'],['low','idle']);fishing={**scene('bg00.webp',320,B['hero'],['sidle','pull','hold','whip','serr'],['sidle']),**scene('bg00.webp',320,B['joy'],['joy'],[]),**scene('bg00.webp',320,B['door'],['door'],[])}
-cut=solid(['head','beam','foam','burst'])
+cut=solid(['head','beam','foam','burst','kclaw','kfing','ktoy','kgold','kcar','kcord','knear'])
 for n,d in(('museum',museum),('fishing',fishing)):
     for s in dict.fromkeys(k[:-2] for k in d):v=[x for k,x in d.items() if k[:-2]==s];print(n,s,len(v),round(sum(w*h*4 for w,h,_ in v)*.39/1e6,1),'->',round(sum(r[1]*h/ROWS*4 for w,h,R in v for r in R if r)*.39/1e6,1),'МБ в малом размере')
 for s in('head','beam','foam','burst'):v=[x for k,x in cut.items() if k[:-2]==s];print(s,len(v),round(sum(a*b*4 for a,b,*_ in v)*.39/1e6,1),'->',round(sum(w*h*4 for *_,w,h in v)*.39/1e6,1))

@@ -1,4 +1,4 @@
-// Проба двух новых игр отдельной страницей. Занятие ведёт тот же код, что и в приложении (workout.js),
+// Проба новых игр отдельной страницей. Занятие ведёт тот же код, что и в приложении (workout.js),
 // здесь меняются только картинки игр и меню. Дневник не трогаем: играет временный человек, и ничего не сохраняется.
 import { $, button, choice, el, go, heading, show } from "../js/dom.js";
 import { EXERCISES } from "../js/exercises.js";
@@ -7,11 +7,13 @@ import { Store } from "../js/storage.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
 import { FishingGame } from "./fishing.js";
+import { ClawGame } from "./claw.js";
 import { preparing } from "./frames.js";
 
 const LIST = [
   { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше." },
   { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды." },
+  { id: "fist", name: "Автомат с игрушками", how: false, Game: ClawGame, cover: "img/cover-claw.webp", text: "Кулак. Сжал кулак, и клешня взяла игрушку. Раскрыл ладонь, и она упала в лоток." },
 ];
 
 // Наряд герой берёт из гардероба приложения, и только те вещи, что открыты по дневнику
@@ -19,21 +21,23 @@ Store.load(); const owner = Store.player;
 Store.save = () => {}; Store.data = { players: [], current: null, muted: Store.data.muted, phone: false };
 Store.addPlayer("Проба", "right"); Store.player.sessions = owner?.sessions ?? [];
 
+let shown = true;                                                        // к кулаку рисунка движения пока нет
 function start(game, practice) {
-  $("gameName").textContent = game.name; $("how").src = `how/${game.id}.svg`;
+  $("gameName").textContent = game.name; shown = game.how !== false; if (shown) $("how").src = `how/${game.id}.svg`;
   return startWorkout({ practice, view: "game", pain: null, only: game.id });
 }
 
 // Человек в углу показывает движение, пока игрок готовится. Рисунок смотрит вправо, для левой стороны переворачиваем
 function drawHow() {
   const coach = Workout.active?.coach, how = $("how");
-  how.hidden = !preparing(coach); how.classList.toggle("left", coach?.side === "left");
+  how.hidden = !preparing(coach) || !shown; how.classList.toggle("left", coach?.side === "left");
 }
 
 function menu() {
   const card = (game) => el("li", {}, el("img", { src: game.cover, alt: "" }), el("div", {},
     el("h2", {}, game.name), el("p", {}, game.text),
-    EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
+    EXERCISES[game.id].body === "hand" ? choice("Какая рука", [["right", "Правая рука"], ["left", "Левая рука"]], Store.player.arm, (arm) => { Store.player.arm = arm; })
+      : EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
     el("div", { class: "row" }, button("Играть", () => start(game, false), "primary"), button("Без камеры", () => start(game, true)))));
   const phone = choice("Чем снимать", [[false, "Камера этого устройства"], [true, "Телефон снимает, игра здесь"]], Store.data.phone, (on) => { Store.data.phone = on; });
   show("page", null, el("div", { class: "sheet" }, el("header", {}, heading("Проба новых игр")), el("div", { class: "row" }, phone), el("ul", { class: "pick" }, LIST.map(card)),
