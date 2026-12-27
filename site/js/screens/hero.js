@@ -48,7 +48,8 @@ export function heroFrame(now) {
 export function prizeCard(item, fresh) {
   const card = el("div", { class: "prize", hidden: true });
   if (WARDROBE && item) load().then(({ SLOTS, Outfit }) => {
-    const slot = SLOTS.find(({ items }) => items.some(([id]) => id === item)), name = translate(slot.items.find(([id]) => id === item)[1]);
+    const slot = SLOTS.find(({ items }) => items.some(([id]) => id === item)), title = translate(slot.items.find(([id]) => id === item)[1]);
+    const name = ["top", "shoes"].includes(slot.id) ? title : `${translate(slot.name)}: ${title.toLowerCase()}`;   // «Чёрные» без слова «Наушники» непонятно
     card.append(el("div", {}, el("p", {}, fresh ? t`Новая вещь` : t`За следующий день с занятием`), el("b", {}, name), fresh ? button(t`Надеть`, (e) => { Outfit.wear(slot.id, item); e.currentTarget.replaceWith(el("p", { role: "status" }, t`Уже на герое`)); }, "link") : null), image(item)); card.hidden = false;
   }).catch(() => {});                                    // без интернета карточки просто нет
   return card;

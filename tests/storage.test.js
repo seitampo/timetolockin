@@ -47,7 +47,7 @@ test("копия дневника проверяется", () => {
   assert.ok(isBackup(JSON.parse(JSON.stringify(ok))));
   for (const bad of [null, {}, { players: [{}] }, { players: [{ ...person([]), sessions: [{ day: "вчера" }] }] }]) assert.equal(isBackup(bad), false);
 });
-test("таблица для врача", () => { const csv = diaryCsv(person(["2026-12-20"])); assert.match(csv, /Разгибание сидя/); assert.equal(csv.split("\r\n").length, 2); });
+test("таблица для врача", () => { const csv = diaryCsv(person(["2026-12-20"])); assert.match(csv, /Разгибание сидя/); assert.equal(csv.split("\r\n").length, 2); assert.doesNotMatch(csv, /170|°/, "углы с камеры неточные, врачу их не отдаём"); });
 test("старый дневник: повторы с ошибкой перестают считаться", () => {
   const old = { players: [person(["2026-12-20"])] }; Object.assign(old.players[0].sessions[0].items[0], { reps: 8, clean: 5, errors: { lean_back: 3 } });
   const [fixed] = upgrade(old).players[0].sessions[0].items; assert.equal(fixed.reps, 5); assert.equal("clean" in fixed, false);

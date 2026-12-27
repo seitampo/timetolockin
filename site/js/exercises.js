@@ -1,7 +1,7 @@
 // Упражнения: что измеряем, как встать, какие ошибки ловим и что при этом говорим.
 //
 // area, body         раздел приложения и что должна видеть камера (bodies.js)
-// measure(a, part)   главное число упражнения. От него зависят повторы и игра. unit: в чём оно измеряется
+// measure(a, part)   главное число упражнения. От него зависят повторы и игра.
 // ready(a)           человек принял исходное положение. pose: как это написать в списке
 // enough             необязательно: значение, при котором движение точно сделано, строже личной цели не требуем
 // astray(a, part)    необязательно: человек начал движение, которого не видно по главному числу
@@ -26,7 +26,7 @@ const nearest = (a, skip) => Math.min(...FINGERS.filter((f) => f !== FINGERS[ski
 
 export const EXERCISES = words({
   seated: {
-    id: "seated", area: "knee", body: "leg", name: "Разгибание сидя", unit: "°",
+    id: "seated", area: "knee", body: "leg", name: "Разгибание сидя",
     lying: false, oneSide: true, minRange: 25, cap: 200,
     measure: (a) => 180 - a.knee,
     ready: (a) => a.knee > 40 && Math.abs(a.thigh) < 40 && Math.abs(a.trunk) < 35, pose: "Сидишь, колено согнуто",
@@ -40,7 +40,7 @@ export const EXERCISES = words({
     },
   },
   raise: {
-    id: "raise", area: "knee", body: "leg", name: "Подъём прямой ноги", unit: "°",
+    id: "raise", area: "knee", body: "leg", name: "Подъём прямой ноги",
     lying: true, oneSide: true, minRange: 15, cap: 45,
     measure: (a) => a.leg,
     ready: (a) => Math.abs(a.trunk) > 60 && a.leg < 20 && a.knee < 35, pose: "Лежишь, нога вытянута",
@@ -54,7 +54,7 @@ export const EXERCISES = words({
     },
   },
   squat: {
-    id: "squat", area: "knee", body: "leg", name: "Приседание", unit: "°",
+    id: "squat", area: "knee", body: "leg", name: "Приседание",
     lying: false, oneSide: false, minRange: 25, cap: 75,
     measure: (a) => a.knee,
     ready: (a) => a.knee < 32 && Math.abs(a.trunk) < 30 && a.thigh < -45, pose: "Стоишь прямо",
@@ -72,7 +72,7 @@ export const EXERCISES = words({
   },
 
   arm_side: {
-    id: "arm_side", area: "shoulder", body: "armFront", name: "Рука в сторону", unit: "°",
+    id: "arm_side", area: "shoulder", body: "armFront", name: "Рука в сторону",
     oneSide: true, minRange: 25, cap: 90,
     measure: (a) => a.arm,
     ready: (a) => a.arm < 30 && a.elbow < 50 && Math.abs(a.trunk) < 15, pose: "Стоишь прямо, рука опущена",
@@ -91,7 +91,7 @@ export const EXERCISES = words({
     causes: { trunk: "lean_away", elbow: "elbow_bend", shrug: "shrug", head: "head_tilt", reach: "reach" },
   },
   arm_back: {
-    id: "arm_back", area: "shoulder", body: "armSide", name: "Рука назад", unit: "°",
+    id: "arm_back", area: "shoulder", body: "armSide", name: "Рука назад",
     oneSide: true, minRange: 15, cap: 50,
     measure: (a) => a.arm,
     ready: (a) => Math.abs(a.arm) < 25 && a.elbow < 50 && Math.abs(a.trunk) < 20, pose: "Стоишь прямо, рука опущена",
@@ -110,7 +110,7 @@ export const EXERCISES = words({
   },
 
   fist: {
-    id: "fist", area: "hand", body: "hand", name: "Кулак", unit: "°",
+    id: "fist", area: "hand", body: "hand", name: "Кулак",
     oneSide: true, minRange: 70, cap: 230,
     measure: (a) => a.fist,
     ready: (a) => a.fist < 65, pose: "Ладонь раскрыта",
@@ -130,7 +130,7 @@ export const EXERCISES = words({
   },
   // Один повтор это касание одного пальца. Пальцы идут по кругу: parts говорит, чья сейчас очередь
   pinch: {
-    id: "pinch", area: "hand", body: "hand", name: "Касания пальцев", unit: "%",
+    id: "pinch", area: "hand", body: "hand", name: "Касания пальцев",
     oneSide: true, minRange: 30, cap: 200, enough: 55,                       // кончики ближе 45% длины ладони: это касание (подобрано по фото 2500 касаний)
     parts: [{ up: "Большой палец к указательному" }, { up: "Большой палец к среднему" }, { up: "Большой палец к безымянному" }, { up: "Большой палец к мизинцу" }],
     measure: (a, part) => 100 - a[`to_${FINGERS[part]}`],                    // 100 значит, что кончики пальцев сошлись
