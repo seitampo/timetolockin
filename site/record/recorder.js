@@ -1,5 +1,6 @@
 // Экран съёмки: кто, что показывает, запись точек, сохранение в браузере и выгрузка в файл.
-import { CAMERA_ERRORS, BodyCamera } from "../js/camera.js";
+import { BodyCamera } from "../js/camera.js";
+import { CAMERA_ERRORS } from "../js/problems.js";
 import { BODIES } from "../js/bodies.js";
 import { EXERCISES, RepCounter, exerciseValue, framingProblem } from "./reps.js";
 

@@ -5,8 +5,8 @@ import { packCommand, packJob, readCommand, readJob, readNews } from "../site/js
 
 const over = (thing) => JSON.parse(JSON.stringify(thing)), items = [{ exercise: "seated", leg: "right", reps: 8, hold: 3 }, { exercise: "squat", leg: "left", reps: 5, hold: 1 }], job = packJob({ view: "show", level: 4, items });
 
-test("занятие доходит до экрана целиком", () => { assert.deepEqual(readJob(over(job)), { id: job.id, view: "show", level: 4, items }); });
-test("в занятии нет имени, боли и дневника", () => { assert.deepEqual(Object.keys(job).sort(), ["id", "items", "level", "view"]); });
+test("занятие доходит до экрана целиком", () => { assert.deepEqual(readJob(over(job)), { id: job.id, lang: "ru", view: "show", level: 4, items }); });
+test("в занятии нет имени, боли и дневника", () => { assert.deepEqual(Object.keys(job).sort(), ["id", "items", "lang", "level", "view"]); });
 test("испорченное занятие экран не берёт", () => {
   const bad = [null, 5, "x", {}, { id: "1" }, { view: "other" }, { level: 0 }, { level: 1.5 }, { items: [] }, { items: Array(50).fill(job.items[0]) }, { items: [null] }, { items: [["constructor", "right", 8, 3]] }, { items: [["seated", "up", 8, 3]] }, { items: [["seated", "right", 999, 3]] }, { items: [["seated", "right", 8, "3"]] }];
   for (const change of bad) assert.equal(readJob(change && typeof change === "object" && Object.keys(change).length ? { ...job, ...change } : change), null, JSON.stringify(change));

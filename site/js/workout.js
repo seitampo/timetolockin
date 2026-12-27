@@ -4,7 +4,8 @@ import { CONFIG } from "./config.js";
 import { AREAS, EXERCISES, areaOf, sideName, upText } from "./exercises.js";
 import { BODIES } from "./bodies.js";
 import { Coach } from "./coach.js";
-import { CAMERA_ERRORS, BodyCamera } from "./camera.js";
+import { BodyCamera } from "./camera.js";
+import { CAMERA_ERRORS, HAND_PROBLEMS, PROBLEMS } from "./problems.js";
 import { PhoneCamera } from "./phone-camera.js";
 import { PracticeBody } from "./practice.js";
 import { GAMES } from "./games/index.js";
@@ -25,21 +26,6 @@ export const Camera = new BodyCamera($("video")), Phone = new PhoneCamera();
 const NO_GAME = { onEvent() {}, draw() {} };
 const TOUCH = matchMedia("(pointer: coarse)").matches;                        // нет клавиатуры: пробу без камеры ведут пальцем
 
-const PROBLEMS = {
-  nobody: [t`Не вижу тебя`, t`Встань или сядь так, чтобы попасть в кадр целиком`],
-  edge: [t`Не помещаешься в кадр`, t`Отодвинь камеру или отойди дальше`],
-  dim: [t`Плохо вижу тебя`, t`Добавь света и убери то, что закрывает руку или ногу`],
-  front: [t`Повернись боком`, t`Камера должна видеть тебя сбоку`],
-  sideways: [t`Повернись лицом к камере`, t`Камера должна видеть оба плеча`],
-  otherSide: [t`Развернись`, t`К камере нужна другая сторона`],
-  silent: [t`Нет связи с телефоном`, t`Проверь, что его экран не погас и страница открыта`],
-};
-const HAND_PROBLEMS = {
-  nobody: [t`Не вижу руку`, t`Подними ладонь перед камерой, пальцы вверх`],
-  edge: [t`Кисть не помещается`, t`Отодвинь руку от камеры или к середине кадра`],
-  far: [t`Поднеси руку ближе`, t`Кисть слишком маленькая, пальцы плохо видно`],
-  edgeOn: [t`Поверни ладонь к камере`, t`Сбоку не видно, какие пальцы согнуты`],
-};
 const problemText = (coach, key) => (coach.body.kind === "hand" && HAND_PROBLEMS[key]) || PROBLEMS[key];
 
 // job: занятие выбрали на телефоне (remote.js). Тогда этот экран только показывает, а дневник остаётся на телефоне
@@ -100,7 +86,7 @@ export function workoutFrame(dt, now) {
   $("play").dataset.part = ["setup", "still"].includes(coach.phase) ? "prep" : "work"; $("play").dataset.look = work.view === "game" && coach.phase !== "trial" ? "game" : "show";
   if (work.figure) work.figure.follow(work.paused ? 0 : dt, coach);
   const area = fit($("scene"), work.scene.ratio);
-  if (area) work.scene.draw(area.ctx, area.w, area.h, work.paused ? 0 : dt, coach);
+  if (area) try { work.scene.draw(area.ctx, area.w, area.h, work.paused ? 0 : dt, coach); } catch (error) { console.error(error); work.scene = NO_GAME; work.view = "show"; }   // игра сломалась в этом браузере: занятие продолжает нарисованный человек
   updateHud(now);
   if (work.endAt !== null && now > work.endAt) nextItem(false);
 }

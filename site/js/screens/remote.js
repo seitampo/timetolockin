@@ -1,7 +1,7 @@
 // Занятие на большом экране, которым управляет этот телефон. Телефон снимает, показывает счёт и кнопки, а потом записывает результат в свой дневник.
 // Экран занятия #play тот же, что и без телевизора, только вместо игры крупный счёт.
 import { t } from "../i18n.js";
-import { CAMERA_ERRORS } from "../camera.js";
+import { CAMERA_ERRORS } from "../problems.js";
 import { BODIES } from "../bodies.js";
 import { AREAS, EXERCISES, sideName } from "../exercises.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedArea } from "../storage.js";

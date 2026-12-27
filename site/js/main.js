@@ -63,3 +63,4 @@ translatePage();
 Store.load();
 start();
 requestAnimationFrame(frame);
+window.movemoStarted?.();

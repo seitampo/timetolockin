@@ -33,8 +33,9 @@ test("опоздавший кадр выбрасывается, время ид�
 });
 test("телефон замолчал: точек нет; вернулся после перезагрузки: снова видно", () => {
   const c = camera(); c.receive(packFrame(90000, points, 640, 480), 1000); c.detect(1001); assert.ok(c.points);
-  assert.ok(c.detect(1900)); assert.equal(c.points, null);
-  c.receive(packFrame(10, points, 640, 480), 6000); assert.ok(c.detect(6001)); assert.ok(c.points); assert.ok(c.time > 1900);
+  assert.ok(!c.detect(1900)); assert.ok(c.points);                                                          // короткая заминка сети счёт не прерывает
+  assert.ok(c.detect(2600)); assert.equal(c.points, null);
+  c.receive(packFrame(10, points, 640, 480), 6000); assert.ok(c.detect(6001)); assert.ok(c.points); assert.ok(c.time > 2600);
 });
 test("три повтора по неровной сети засчитаны", () => {
   const c = camera(), coach = new Coach(EXERCISES.seated, { reps: 3, hold: 1, leg: "right" }, CONFIG);

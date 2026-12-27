@@ -1,6 +1,7 @@
 // Страница-камера: занятие уже выбрали на большом экране, телефон только снимает и передаёт точки.
 import { t, translatePage } from "../js/i18n.js";
-import { CAMERA_ERRORS, BodyCamera } from "../js/camera.js";
+import { BodyCamera } from "../js/camera.js";
+import { CAMERA_ERRORS } from "../js/problems.js";
 import { Shooter } from "../js/shooter.js";
 
 const $ = (id) => document.getElementById(id);

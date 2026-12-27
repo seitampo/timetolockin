@@ -17,9 +17,9 @@ export function openConnect(link, onback, { menu = false, kind = "pose" } = {}) 
   const place = el("div", { class: "code" }, el("p", { class: "lead", role: "status" }, t`Готовлю код…`));
   show("connect", null, el("div", { class: "scene" }), el("div", { class: "side" }, logo(), button([icon("left"), t`Назад`], onback, "back"), heading(t`Наведи камеру телефона`), place,
     el("p", { class: "small" }, menu ? t`На телефоне откроется меню: выбери занятие там, а игра появится здесь.` : kind === "hand" ? t`Потом поставь телефон в полуметре от себя, чтобы он видел ладонь.` : t`Потом поставь телефон в двух-трёх шагах от себя, чтобы он видел тебя целиком.`)));
-  return () => {                                       // телефон откроется на том же языке, а буква h в конце ссылки говорит ему сразу загрузить модель кисти
+  return () => {                                       // телефон, на котором язык ещё не выбирали, откроется на том же языке. Буква h в конце ссылки говорит ему сразу загрузить модель кисти
     const [address, code] = (menu ? link.appUrl : link.url).split("#");
-    place.replaceChildren(qrPicture(`${address}?lang=${LANG}#${code}${!menu && kind === "hand" ? "h" : ""}`),
+    place.replaceChildren(qrPicture(`${address}?screen=${LANG}#${code}${!menu && kind === "hand" ? "h" : ""}`),
       el("p", {}, t`Не читается? Открой на телефоне `, el("b", {}, address.replace("https://", "")), menu ? t`, нажми «Сканировать QR» и введи` : t` и введи`), el("p", { class: "digits" }, `${code.slice(0, 3)} ${code.slice(3)}`),
       link.local ? el("p", { class: "notice" }, t`Связь без интернета. Телефон и ноутбук должны быть в одной сети Wi-Fi. Телефон скажет, что сертификат неизвестен: нажми «Дополнительно», потом «Перейти на сайт».`) : "");
   };

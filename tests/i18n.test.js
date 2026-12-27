@@ -6,6 +6,7 @@ import { EN } from "../site/js/en.js";
 import { AREAS, EXERCISES, errorName } from "../site/js/exercises.js";
 import { BODIES } from "../site/js/bodies.js";
 import { PLACES } from "../site/js/games/world.js";
+import { CAMERA_ERRORS, HAND_PROBLEMS, PROBLEMS } from "../site/js/problems.js";
 import { t, translate } from "../site/js/i18n.js";
 globalThis.matchMedia = () => ({ matches: false }); globalThis.screen = { width: 1440, height: 810 }; globalThis.devicePixelRatio = 1;       // new/frames.js смотрит на размер экрана
 const { SLOTS } = await import("../site/new/wear.js");
@@ -35,7 +36,7 @@ const RUSSIAN = /[а-яё]/i;
 
 const html = ["index.html", "phone/index.html"].flatMap((file) => { const page = read(file).replace(/<!--[\s\S]*?-->/g, ""); return [...page.matchAll(/>([^<>]+)</g), ...page.matchAll(/aria-label="(.+?)"/g)].map((m) => m[1].trim()); });
 const marked = [...read("js/exercises.js").matchAll(/"([^"|]+\|[^"|]+)"/g)].map((m) => m[1]);   // фразы с пояснением после черты: само пояснение на экран не попадает
-const used = new Set([...files.flatMap((f) => keysIn(read(f))), ...strings([EXERCISES, AREAS, BODIES, PLACES, SLOTS]), errorName("squat", "fast"), errorName("squat", "drop"), ...marked, ...html].filter((s) => RUSSIAN.test(s)));
+const used = new Set([...files.flatMap((f) => keysIn(read(f))), ...strings([EXERCISES, AREAS, BODIES, PLACES, PROBLEMS, HAND_PROBLEMS, CAMERA_ERRORS, SLOTS]), errorName("squat", "fast"), errorName("squat", "drop"), ...marked, ...html].filter((s) => RUSSIAN.test(s)));
 
 test("каждая фраза переведена на английский", () => {
   assert.ok(used.size > 350);

@@ -1,7 +1,7 @@
 // Телефон вместо камеры ноутбука. Методы и поля те же, что у BodyCamera, поэтому тренеру всё равно, откуда точки.
 import { ScreenLink, unpackFrame } from "./link.js";
 
-const SILENT = 700, GONE = 30000;          // мс без кадров: ставим счёт на паузу; заканчиваем занятие
+const SILENT = 1500, GONE = 30000;          // мс без кадров: ставим счёт на паузу; заканчиваем занятие
 
 export class PhoneCamera {
   constructor(link = null) {

@@ -1,6 +1,6 @@
 // Телефон читает QR-код с большого экрана. Если код не читается, его шесть цифр можно набрать
 import { t } from "../i18n.js";
-import { CAMERA_ERRORS } from "../camera.js";
+import { CAMERA_ERRORS } from "../problems.js";
 import { CONFIG } from "../config.js";
 import { readCode } from "../link.js";
 import { $, button, el, go, heading, icon, show, view } from "../dom.js";

@@ -9,6 +9,7 @@ import { Peer } from "../vendor/peerjs.js";
 import { CONFIG } from "./config.js";
 import { RelayPhone, RelayScreen } from "./relay.js";
 
+const DEAD = 4000;                                                        // мс: телефон шлёт кадры, а экран столько молчит. Значит, связь оборвалась, хотя браузер этого ещё не понял
 const PREFIX = "vzlet-", ICE = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } };   // STUN подсказывает устройству его адрес в интернете
 const LOCAL_HOST = /^(localhost|(127|10)(\.\d+){3}|(192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d+){2})$/;                 // адреса домашней сети
 export const LOCAL = LOCAL_HOST.test(location.hostname);
@@ -118,16 +119,17 @@ export class PhoneLink {
   _connect() {
     if (this.closed) return;
     const peer = this.peer = new Peer(PREFIX + newCode() + newCode(), ICE);
-    const again = () => {
+    const again = this.again = () => {
       if (this.peer !== peer) return;
-      if (this.link) this._waitDirect();
-      this.peer = this.link = null; peer.destroy();
-      setTimeout(() => this._connect(), this.relays.length ? 20000 : 2000);
+      const lost = Boolean(this.link);                                          // связь была и пропала: первый раз пробуем сразу
+      if (lost) this._waitDirect();
+      this.peer = this.link = null; this.heard = 0; peer.destroy();
+      setTimeout(() => this._connect(), this.relays.length ? 20000 : lost ? 300 : 2000);
     };
     peer.on("open", () => {
       const link = peer.connect(PREFIX + this.code, { serialization: "json", reliable: false });
       link.on("open", () => { this.link = link; this._closeRelays(); if (this.stream) this.call = peer.call(PREFIX + this.code, this.stream); });
-      link.on("data", (message) => { this.onwant(message && message.want); this.onnews(message && message.news); });
+      link.on("data", (message) => { if (message && message.news) this.heard = performance.now(); this.onwant(message && message.want); this.onnews(message && message.news); });
       link.on("close", again); link.on("error", again);
       setTimeout(() => { if (!link.open) again(); }, 12000);
     });
@@ -144,6 +146,10 @@ export class PhoneLink {
   // Отправляет кадр. Если прошлый ещё не ушёл, этот пропускаем: опоздавшие точки не нужны
   send(packet) {
     if (LOCAL) { this._post(packet); return; }
+    const now = performance.now();
+    if (this.heard && now - this.sent > 1000) this.heard = now;                   // сами молчали, например страница была свёрнута: экран тут ни при чём
+    this.sent = now;
+    if (this.link && this.heard && now - this.heard > DEAD) this.again();
     const direct = Boolean(this.link && this.link.open), relay = this.relays.find((r) => r.ready);
     this._state(direct || Boolean(relay));
     if (direct) { if (this.link.dataChannel.bufferedAmount < 4000) this.link.send(packet); }

@@ -126,9 +126,3 @@ export class BodyCamera {
     this.stream = null; this.points = null;
   }
 }
-
-export const CAMERA_ERRORS = {
-  NotAllowedError: t`Браузер не дал доступ к камере. Нажми на значок камеры в строке адреса, разреши и попробуй ещё раз.`,
-  NotFoundError: t`Камера не найдена. Подключи её и попробуй ещё раз.`,
-  NotReadableError: t`Камера занята другой программой. Закрой её и попробуй ещё раз.`,
-};
