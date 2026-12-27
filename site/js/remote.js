@@ -3,6 +3,8 @@
 // Телефон -> экран, вместе с каждым кадром, пока экран не подтвердит:
 //   job      занятие, выбранное на телефоне: { id, lang, view, level, look, items: [[упражнение, сторона, повторы, удержание], ...] }. lang: язык телефона, экран переходит на него. look: во что одет герой. Дневник и ответ про боль остаются на телефоне
 //   command  нажатая кнопка: [id, "pause"]. id нужен, чтобы повторное сообщение не нажало кнопку второй раз
+// Телефон -> экран, раз в секунду, пока на телефоне открыто меню:
+//   hi       { lang, ask, leave }. ask: телефон ещё не знает тайну экрана и просит её (link.js). leave: телефон отключается
 // Экран -> телефон, несколько раз в секунду:
 //   news     что сейчас на экране: { at, job, command, stage, exercise, leg, reps, target, title, note, tone, checks, left, result }
 import { EXERCISES, ORDER } from "./exercises.js";
@@ -12,6 +14,7 @@ import { isItem } from "./storage.js";
 export const COMMANDS = ["pause", "resume", "skip", "finish", "pain", "go"];
 export const STAGES = ["idle", "wait", "prep", "work", "pause", "rest", "done"];
 
+const LANGS = ["ru", "en"];
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 const isId = (v) => typeof v === "string" && /^[0-9a-f]{16}$/.test(v), between = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
 const text = (v) => (typeof v === "string" ? v.slice(0, 200) : "");
@@ -23,9 +26,10 @@ export const packCommand = (name) => [newId(), name];
 export function readJob(raw) {
   if (!raw || !isId(raw.id) || !["game", "show"].includes(raw.view) || !between(raw.level, 1, 99) || !Array.isArray(raw.items) || !between(raw.items.length, 1, 2 * ORDER.length)) return null;
   const fits = (i) => Array.isArray(i) && ORDER.includes(i[0]) && ["left", "right"].includes(i[1]) && between(i[2], 1, 20) && between(i[3], 1, 10);
-  return raw.items.every(fits) ? { id: raw.id, lang: ["ru", "en"].includes(raw.lang) ? raw.lang : undefined, view: raw.view, level: raw.level, look: raw.look && typeof raw.look === "object" ? raw.look : null, items: raw.items.map(([exercise, leg, reps, hold]) => ({ exercise, leg, reps, hold })) } : null;
+  return raw.items.every(fits) ? { id: raw.id, lang: LANGS.includes(raw.lang) ? raw.lang : undefined, view: raw.view, level: raw.level, look: raw.look && typeof raw.look === "object" ? raw.look : null, items: raw.items.map(([exercise, leg, reps, hold]) => ({ exercise, leg, reps, hold })) } : null;
 }
 
+export const readHi = (raw) => (raw && typeof raw === "object" ? { lang: LANGS.includes(raw.lang) ? raw.lang : undefined, ask: raw.ask === true, leave: raw.leave === true } : null);
 export const readCommand = (raw) => (Array.isArray(raw) && isId(raw[0]) && COMMANDS.includes(raw[1]) ? { id: raw[0], name: raw[1] } : null);
 
 // Из ошибок оставляем только те, что есть у этого упражнения

@@ -12,17 +12,17 @@ export function openHome() {
   const today = Dates.key(), area = AREAS[player.area], items = todayPlan(player, null), count = new Set(items.map((i) => i.exercise)).size;
   const done = trainedArea(player, today, player.area), resting = player.restDays.includes(today);
   const lead = !items.length ? t`Программа пустая. Включи хотя бы одно упражнение.` : `${plural(count, t`упражнение`, t`упражнения`, t`упражнений`)}, ${plural(planMinutes(items), t`минута`, t`минуты`, t`минут`)}`;
-  const note = done ? t`На сегодня всё. ${area.later}` : resting ? Store.guest ? t`Сегодня отдых. Серия не сгорит.` : t`Сегодня отдых: вчера было больно. Серия не сгорит.` : area.isNew ? t`Новый раздел, проверен меньше, чем колено.` : null;
+  const note = done ? t`На сегодня всё. ${area.later}` : resting ? t`Сегодня отдых: вчера было больно. Серия не сгорит.` : area.isNew ? t`Новый раздел, проверен меньше, чем колено.` : null;
   const keys = Object.keys(AREAS), turn = (by) => { player.area = keys[(keys.indexOf(player.area) + by + keys.length) % keys.length]; Store.save(); openHome(); document.querySelectorAll(".area button")[by < 0 ? 0 : 1].focus(); };
 
   show("home", "home", serious() ? todayList(player, items) : heroScene("room"), el("div", { class: "side" },
     el("div", { class: "area" }, button(icon("left"), () => turn(-1), "", { "aria-label": t`Предыдущий раздел` }), el("div", {}, heading(area.name), el("p", {}, lead)), button(icon("right"), () => turn(1), "", { "aria-label": t`Следующий раздел` })),
     note && el("p", { class: "note" }, note), storageNotice(),
     items.length ? [
-      HANDHELD || Store.guest ? null : [el("p", { class: "label" }, t`Чем снимать`), choice(t`Чем снимать`, [["phone", t`Телефон`], ["laptop", t`Камера ноутбука`]], Store.data.phone ? "phone" : "laptop", (key) => { Store.data.phone = key === "phone"; Store.save(); })],
+      HANDHELD ? null : [el("p", { class: "label" }, t`Чем снимать`), choice(t`Чем снимать`, [["phone", t`Телефон`], ["laptop", t`Камера ноутбука`]], Store.data.phone ? "phone" : "laptop", (key) => { Store.data.phone = key === "phone"; Store.save(); })],
       button([icon("play"), done || resting ? t`Ещё раз` : t`Начать`], () => go.pain({ view: view() }), "primary"),
     ] : button(t`Открыть программу`, go.program, "primary"),
-    HANDHELD ? pairButton() : Store.guest ? el("p", { class: "note whose" }, icon("phone"), t`${player.name}, всё сохраняется на телефоне`) : button([icon("qr"), t`Показать QR для телефона`], go.screen, "line")));
+    HANDHELD ? pairButton() : button([icon("qr"), t`Показать QR для телефона`], go.screen, "line")));
 }
 
 // В серьёзном режиме вместо героя список: что сегодня делать

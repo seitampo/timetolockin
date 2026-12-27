@@ -25,7 +25,7 @@ export function openPain({ view, only = null }) {
     const here = () => go.workout({ practice: false, view, pain, only });
     if (!HANDHELD) return [button(Store.data.phone ? t`Подключить телефон` : t`Включить камеру`, here, "primary")];
     const remote = () => go.remote({ view, pain, only });
-    return [Pair.on || Pair.state === "seek" ? button([icon("play"), t`Начать на экране`], remote, "primary") : button([icon("qr"), t`Подключить экран`], () => go.scan({ oncode: (code) => { Pair.connect({ code }); remote(); }, onalone: here }), "primary"), button([icon("phone"), t`Заниматься без экрана`], here, "line")];
+    return [Pair.on || Pair.state === "seek" ? button([icon("play"), t`Начать на экране`], remote, "primary") : button([icon("qr"), t`Сканировать QR`], () => go.scan({ oncode: (code) => { Pair.connect({ code }); remote(); }, onalone: here }), "primary"), button([icon("phone"), t`Заниматься без экрана`], here, "line")];
   };
   const pick = (pain) => {
     const light = pain >= CONFIG.pain.light, items = todayPlan(Store.player, pain, key).filter((i) => !only || i.exercise === only);

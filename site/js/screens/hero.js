@@ -26,6 +26,7 @@ export function heroFrame(now) {
   const seen = dressed ? Math.min(1, (now - stage.since) / 250) : 0, drawn = [w, h, dressed && frames.look, seen].join(); if (drawn === stage.drawn) return;
   stage.drawn = drawn; canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d"), [W, H] = FULL, narrow = matchMedia("(max-width: 700px)").matches, k = Math.max(w / (narrow ? NARROW : W), h / H);
-  ctx.imageSmoothingQuality = "high"; ctx.translate((w - W * k) / 2, (h - H * k) * (narrow && document.body.dataset.screen === "welcome" ? 0.42 : 0.6));       // при знакомстве полоска низкая, показываем голову ctx.scale(k, k);
+  const head = narrow && document.body.dataset.screen === "welcome";                            // при знакомстве полоска низкая, показываем голову
+  ctx.imageSmoothingQuality = "high"; ctx.translate((w - W * k) / 2, (h - H * k) * (head ? 0.42 : 0.6)); ctx.scale(k, k);
   ctx.drawImage(room, 0, 0, W, H); if (seen) { ctx.globalAlpha = seen; frames.cut(ctx, "hero", 0); }
 }

@@ -1,7 +1,9 @@
 // Телефон управляет большим экраном: занятие, кнопки и новости доходят, испорченные и чужие сообщения отбрасываются
 import test from "node:test";
 import assert from "node:assert";
-import { packCommand, packJob, readCommand, readJob, readNews } from "../site/js/remote.js";
+import fs from "node:fs";
+import { packCommand, packJob, readCommand, readHi, readJob, readNews } from "../site/js/remote.js";
+import { nearest } from "../site/js/arrows.js";
 
 const over = (thing) => JSON.parse(JSON.stringify(thing)), items = [{ exercise: "seated", leg: "right", reps: 8, hold: 3 }, { exercise: "squat", leg: "left", reps: 5, hold: 1 }], job = packJob({ view: "show", level: 4, look: { top: "bomber" }, items });
 
@@ -27,4 +29,18 @@ test("чужие новости не ломают телефон и дневни
   assert.deepEqual([odd.exercise, odd.reps, odd.target, odd.title, odd.note.length, odd.tone, odd.left], [null, 0, 1, "", 200, "", 0]); assert.deepEqual(odd.checks, [{ ok: false, text: "" }, { ok: false, text: "" }]);
   const base = { exercise: "seated", leg: "right", target: 8, reps: 7, misses: 1, best: 171, errors: {} }, done = (change) => readNews({ at: 1, stage: "done", result: { items: [{ ...base, ...change }] } }).result;
   assert.equal(done({ exercise: "nope" }), null); assert.equal(done({ reps: "7" }), null); assert.deepEqual(done({ errors: { made_up: 3 }, note: "лишнее" }).items, [{ ...base, skipped: false }]);
+});
+test("телефон в меню говорит экрану только язык и просьбы", () => {
+  assert.deepEqual(readHi(over({ lang: "en", ask: true, leave: false })), { lang: "en", ask: true, leave: false });
+  assert.deepEqual(readHi({ lang: "evil", ask: "да", leave: 1, who: { name: "Асан" } }), { lang: undefined, ask: false, leave: false }); for (const bad of [null, 5, "x"]) assert.equal(readHi(bad), null);
+});
+// Телевизор открывается, когда памяти почти нет. Всё, что нужно игре, гардеробу и меню, на экран с кодом попасть не должно
+test("экран с кодом на телевизоре не тянет за собой игры, гардероб и меню", () => {
+  const seen = new Set(), site = new URL("../site/js/", import.meta.url), walk = (url) => { if (seen.has(url.href)) return; seen.add(url.href); for (const [, next] of fs.readFileSync(url, "utf8").matchAll(/^(?:import|export)\b[^;]*?"(\.[^"]+)";/gm)) walk(new URL(next, url)); };
+  walk(new URL("tv.js", site)); const names = [...seen].map((href) => href.split("/site/")[1]);
+  assert.ok(names.includes("js/screens/code.js")); assert.deepEqual(names.filter((name) => /^new\/|games\/|workout|coach|wardrobe|hero|home|vision|mediapipe/.test(name)), []);
+});
+test("стрелка пульта выбирает ближайшую кнопку в свою сторону", () => {
+  const points = [[0, 0], [100, 0], [200, 5], [0, 100], [110, 130]];
+  assert.equal(nearest([0, 0], points, [1, 0]), 1); assert.equal(nearest([100, 0], points, [1, 0]), 2); assert.equal(nearest([0, 0], points, [0, 1]), 3); assert.equal(nearest([110, 130], points, [0, -1]), 1); assert.equal(nearest([0, 0], points, [-1, 0]), -1);
 });

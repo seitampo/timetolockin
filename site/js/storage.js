@@ -12,8 +12,7 @@ import { AREAS, EXERCISES, ORDER, areaOf, errorName } from "./exercises.js";
 //             best это лучший угол по камере. Он неточный, поэтому людям его не показываем, но в дневнике храним: пригодится, если проверим камеру прибором
 
 export const Dates = {
-  today: null,                                                              // экран показывает меню с телефона: день тоже берём оттуда, часы телевизора часто врут
-  key(date = null) { if (!date && this.today) return this.today; date ??= new Date(); return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-"); },
+  key(date = null) { date ??= new Date(); return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-"); },
   shift(key, days) { const [y, m, d] = key.split("-").map(Number); return this.key(new Date(y, m - 1, d + days)); },
   between(a, b) { const at = (key) => { const [y, m, d] = key.split("-").map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((at(b) - at(a)) / 86400000); },
   text(key, options = { day: "numeric", month: "long" }) { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(LANG === "ru" ? "ru" : "en-GB", options); },
@@ -23,15 +22,13 @@ export const Store = {
   key: "vzlet-app-1",                                                      // старое имя приложения. Не менять: под ним у людей лежит дневник
   data: { players: [], current: null, muted: false, phone: false },
   broken: false,
-  guest: null,                                                             // на большом экране: копия человека с телефона (who.js). В этом браузере она не сохраняется
-  onsave: () => {},
 
   load() {
     try { const saved = JSON.parse(localStorage.getItem(this.key)); if (isBackup(saved)) this.data = upgrade(saved); }
     catch { this.broken = true; }
   },
-  save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch { this.broken = true; } this.onsave(); },
-  get player() { return this.guest || this.data.players.find((p) => p.id === this.data.current) || null; },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch { this.broken = true; } },
+  get player() { return this.data.players.find((p) => p.id === this.data.current) || null; },
   addPlayer(name, side, area = "knee", mode = "game") {
     const player = { id: `p${Date.now()}${Math.floor(Math.random() * 1000)}`, name, mode, area, leg: side, arm: side, plan: structuredClone(CONFIG.plan), sessions: [], restDays: [] };
     this.data.players.push(player); this.data.current = player.id; this.save();

@@ -19,7 +19,7 @@ export function openScan({ oncode = (code) => { Pair.connect({ code }); go.home(
 
   show("scan", null, video, el("div", { class: "aim", "aria-hidden": "true" }),
     el("div", { class: "over" }, button(icon("close"), () => leave(onclose), "round", { "aria-label": t`Закрыть` }), heading(t`Наведи на код на большом экране`), message),
-    el("div", { class: "sheetUp" }, el("p", {}, t`Открой на ноутбуке или телевизоре `, el("b", {}, CONFIG.site.replace("https://", "").replace(/\/$/, "")), t` и нажми «Показать QR для телефона»`), typing, byHand, button([icon("phone"), t`Заниматься без экрана`], () => leave(onalone), "line")));
+    el("div", { class: "sheetUp" }, el("p", {}, t`Открой на телевизоре или ноутбуке `, el("b", {}, CONFIG.site.replace("https://", "").replace(/\/$/, "")), t`. На ноутбуке нажми «Показать QR для телефона»`), typing, byHand, button([icon("phone"), t`Заниматься без экрана`], () => leave(onalone), "line")));
 
   look().catch((error) => { if (!closed) { message.textContent = CAMERA_ERRORS[error.name] || t`Камера не запустилась: ${error.message || error}`; byHand.click(); } });
 
