@@ -7,8 +7,7 @@ import { movePicture } from "./moves.js";
 
 // Телефон в руке. На нём снизу меню, а большим экраном он не бывает
 export const HANDHELD = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
-// Телевизор: управлять с пульта неудобно, поэтому сразу показываем код для телефона
-export const TV = /SMART-?TV|Tizen(?!.*Mobile)|Web0S|WebOS|NetCast|BRAVIA|AFT[A-Z]|Google ?TV|Android ?TV|HbbTV|VIDAA|CrKey/i.test(navigator.userAgent);
+export { TV } from "./device.js";
 
 export const $ = (id) => document.getElementById(id);
 

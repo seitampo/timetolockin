@@ -24,7 +24,12 @@ test("вещь дают за первое занятие дня, в которо
 });
 test("закрытую вещь не надеть, даже если она осталась в сохранённом наряде", () => {
   assert.equal(Outfit.now.top, "jersey"); assert.equal(Outfit.now.glasses, "");                          // дневника нет: только начальные вещи
-  const wear = (player) => { Outfit.open = (item) => !daysUntil(player, item); };
+  const wear = (player) => { Outfit.player = player; };
   wear(person("2026-12-20")); Outfit.wear("top", "bomber"); assert.equal(Outfit.now.top, "jersey"); Outfit.wear("shoes", "keds"); assert.equal(Outfit.now.shoes, "keds");
   wear(person(...Array.from({ length: 16 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`))); assert.equal(Outfit.now.top, "vest");      // открылась: выбор вспомнился
+});
+test("наряд с телефона: надеваем только вещи, которые бывают", () => {
+  Outfit.player = null; Outfit.guest = { top: "bomber", shoes: "constructor", key: 5 };
+  assert.deepEqual(Outfit.now, { top: "bomber", shoes: "trainers", key: "loop", glasses: "", phones: "", pack: "" });
+  Outfit.guest = null; assert.equal(Outfit.now.top, "jersey");
 });

@@ -8,7 +8,8 @@ import { BodyCamera } from "./camera.js";
 import { CAMERA_ERRORS, HAND_PROBLEMS, PROBLEMS } from "./problems.js";
 import { PhoneCamera } from "./phone-camera.js";
 import { PracticeBody } from "./practice.js";
-import { GAMES } from "./games/index.js";
+import { GAMES, keepOnly } from "./games/index.js";
+import { Outfit } from "../new/wear.js";
 import { KneeModel } from "./knee-model.js";
 import { Sound } from "./voice.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedArea } from "./storage.js";
@@ -36,6 +37,8 @@ export async function startWorkout({ practice, view, pain, only = null, job = nu
     session: { day: Dates.key(now), time: now.toTimeString().slice(0, 5), view, painBefore: pain, painAfter: null, stopped: false, points: 0, items: [] },
   };
   Sound.muted = Store.data.muted; Sound.unlock(); Awake.on();
+  Outfit.player = player; Outfit.guest = job?.look ?? null;                              // занятие с телефона: герой в наряде хозяина телефона
+  if (view === "game") work.plan.reduce((before, { exercise }) => before.then(() => GAMES[exercise].fetch?.()), Promise.resolve());   // картинки игр качаем по порядку, пока включается камера
   const bar = el("i");
   const linked = phone && !Phone.silent();                                              // телефон уже на связи с прошлого раза
   if (linked && !(Phone.lastKind === kind)) page(t`Телефон переключается`, { back: stopQuietly }, panel(el("p", { class: "lead" }, kind === "hand" ? t`Он загружает модель, которая видит пальцы, около 8 МБ.` : t`Он загружает модель, которая видит всё тело, около 9 МБ.`), el("p", { class: "small" }, t`Если долго ничего не происходит, посмотри на экран телефона.`)));
@@ -58,6 +61,7 @@ export function beginItem() {
   const work = Workout.active, item = work.plan[work.index], ex = EXERCISES[item.exercise];
   work.coach = new Coach(ex, item, CONFIG, KneeModel);
   if (work.practice) work.source.use(item.exercise, item.leg);
+  keepOnly(work.view === "game" ? item.exercise : null);
   work.scene = work.view === "game" ? new GAMES[item.exercise](work.level) : NO_GAME;
   work.figure = $("move") ? new MoveFigure($("move"), item.exercise) : null;
   if ($("bars")) $("bars").replaceChildren(...Array.from({ length: item.reps }, () => el("i")));
@@ -82,8 +86,9 @@ export function workoutFrame(dt, now) {
     }
     drawPreview();
   }
-  // Пока человек встаёт в кадр, большая картинка с камеры. Пробный повтор и режим «Без игры» ведёт нарисованный человек, остальное рисует игра
-  $("play").dataset.part = ["setup", "still"].includes(coach.phase) ? "prep" : "work"; $("play").dataset.look = work.view === "game" && coach.phase !== "trial" ? "game" : "show";
+  // Пока человек встаёт в кадр, большая картинка с камеры. Пробный повтор и режим «Без игры» ведёт нарисованный человек, остальное рисует игра.
+  // Если её картинки ещё не скачались, занятие не ждёт: повторы идут с нарисованным человеком, а игра появится, когда будет готова
+  $("play").dataset.part = ["setup", "still"].includes(coach.phase) ? "prep" : "work"; $("play").dataset.look = work.view === "game" && work.scene.ready !== false && coach.phase !== "trial" ? "game" : "show";
   if (work.figure) work.figure.follow(work.paused ? 0 : dt, coach);
   const area = fit($("scene"), work.scene.ratio);
   if (area) try { work.scene.draw(area.ctx, area.w, area.h, work.paused ? 0 : dt, coach); } catch (error) { console.error(error); work.scene = NO_GAME; work.view = "show"; }   // игра сломалась в этом браузере: занятие продолжает нарисованный человек
@@ -152,7 +157,7 @@ function updateHud(now) {
   else if (coach.step === "hold") { title = t`${ex.hold} ${Math.ceil(coach.holdSeconds - coach.holdTime)} с`; tone = "good"; }
   else title = coach.step === "back" ? ex.down : upText(ex, coach.part);
   if (!note && work.practice) note = TOUCH ? t`Палец на картинке двигает, два пальца показывают ошибку` : t`Пробел двигает, E (У) показывает ошибку`;
-  else if (!note && coach.repsDone === 0 && work.view === "game") note = ex.story;
+  else if (!note && coach.repsDone === 0 && $("play").dataset.look === "game") note = work.scene.story ?? ex.story;
   if ($("hint").textContent !== title) {
     const seconds = coach.step === "hold" && tone === "good" && title.match(/^(.+) (\d+ \S+)$/);           // «Держи 2 с»: секунды другим цветом
     if (seconds) $("hint").replaceChildren(`${seconds[1]} `, el("b", {}, seconds[2])); else $("hint").textContent = title;
@@ -222,6 +227,7 @@ export function nextItem(skipped) {
   work.index += 1;
   if (work.index >= work.plan.length) return finishWorkout(false);
   const next = work.plan[work.index], ex = EXERCISES[next.exercise], same = work.plan[work.index - 1].exercise === next.exercise;
+  if (work.view === "game") { keepOnly(next.exercise); GAMES[next.exercise].load?.(); }      // пока человек отдыхает, готовим следующую игру
   work.stage = "rest"; work.restLeft = CONFIG.restSeconds; showPause(false);
   work.words = { title: t`Отдохни`, note: same ? t`Дальше то же самое, ${sideName(next.exercise, next.leg)}.` : t`Дальше: ${ex.name.toLowerCase()}. ${ex.place}. ${ex.placeMore}`, tone: "", checks: [] };
   work.clock = restPage(next.exercise, work.words.note, CONFIG.restSeconds, { ongo: beginItem, onfinish: () => finishWorkout(false), onpain: () => finishWorkout(true) });
@@ -259,7 +265,7 @@ export function finishWorkout(stoppedByPain, notice = null) {
   openResult(session, { practice, finished, notice });
 }
 
-function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Sound.hush(); Awake.off(); showPause(false); }
+function closeWorkout() { const work = Workout.active; if (work) work.source.stop(); Workout.active = null; Outfit.guest = null; keepOnly(null); Sound.hush(); Awake.off(); showPause(false); }
 export function stopQuietly() { closeWorkout(); go.home(); }
 
 export function showMute() {

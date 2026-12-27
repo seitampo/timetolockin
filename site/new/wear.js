@@ -1,5 +1,6 @@
 // Гардероб. Герой нарисован без майки, обуви и ключа, каждая вещь лежит отдельной прозрачной картинкой со всеми кадрами.
 // Все кадры собираем заранее, поэтому на скорость игры одежда не влияет.
+import { daysUntil } from "../js/wardrobe.js";
 import { SCALE, download, number, picture } from "./frames.js";
 import { TRIM } from "./trim.js";
 import { WEAR } from "./wear-data.js";
@@ -23,11 +24,12 @@ function saved() {
   try { const old = JSON.parse(localStorage.getItem(KEY)) || {}; for (const { id, items } of SLOTS) if (items.some(([item]) => item === old[id])) outfit[id] = old[id]; } catch { /* испорченная запись: начальный наряд */ }
   return outfit;
 }
-// open(item) решает, открыта ли вещь. Правило ставит тот, кто знает дневник, а без него на герое только начальные вещи
+// player: чей дневник решает, какие вещи открыты. Без него на герое только начальные.
+// guest: наряд, который прислал телефон. Дневник остался там, поэтому проверяем только, что такие вещи бывают
 export const Outfit = {
-  chosen: saved(), open: () => false,
-  can(slot, item) { return item === first()[slot] || this.open(item); },
-  get now() { const outfit = first(); for (const slot in outfit) if (this.open(this.chosen[slot])) outfit[slot] = this.chosen[slot]; return outfit; },
+  chosen: saved(), player: null, guest: null,
+  can(slot, item) { return item === first()[slot] || (this.player !== null && !daysUntil(this.player, item)); },
+  get now() { const { guest, chosen } = this; return Object.fromEntries(SLOTS.map(({ id, items }) => [id, guest ? (items.some(([item]) => item === guest[id]) ? guest[id] : items[0][0]) : this.can(id, chosen[id]) ? chosen[id] : items[0][0]])); },
   wear(slot, item) { if (!this.can(slot, item)) return; this.chosen[slot] = item; try { localStorage.setItem(KEY, JSON.stringify(this.chosen)); } catch { /* память браузера закрыта: наряд до перезагрузки */ } },
 };
 

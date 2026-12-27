@@ -1,9 +1,11 @@
 // Общее для новых игр: готовые кадры из Blender, показ нужного кадра и подгонка картинки под экран.
 // Живого 3D в браузере нет, поэтому игра идёт и на слабом телефоне.
+import { TV } from "../js/device.js";
 export const W = 1280, H = 720;                                          // размер сцены, в этих координатах всё и рисуем
-// Кадры лежат в двух размерах: 2560 для ноутбука и телевизора, 1600 для телефона и планшета, чтобы хватало памяти
-const SMALL = matchMedia("(pointer: coarse)").matches || Math.max(screen.width, screen.height) * devicePixelRatio < 1700;
+// Кадры лежат в двух размерах: 2560 для ноутбука и телевизора, 1600 для телефона, планшета и телевизора, чтобы хватало памяти
+const SMALL = TV || matchMedia("(pointer: coarse)").matches || Math.max(screen.width, screen.height) * devicePixelRatio < 1700;
 export const SCALE = SMALL ? 0.625 : 1;                                 // во сколько раз картинки меньше снятых
+export const PICTURES = Boolean(import.meta.url);                       // в файле без интернета своего адреса у кода нет, и картинок рядом тоже
 export const file = (name) => new URL(`img/${SMALL ? "s/" : ""}${name}`, import.meta.url).href;
 
 // Скачиваем один раз и держим сжатым: это несколько мегабайт. Распакованная игра занимает сотни, поэтому распаковываем только ту, в которую играют
@@ -31,11 +33,11 @@ export class Frames {
   }
   // Распаковать всё для игры. Если герой переоделся, собирает его заново, а до конца сборки остаётся прежний
   load() {
-    this.wanted = true; if (this.busy || (this.ready && !this.stale)) return this.loading;
+    this.wanted = true; if (this.busy || (this.ready && !this.stale) || performance.now() < this.retry) return this.loading;
     this.busy = true; this.look = this.dresser?.look;
     const plain = Object.entries(this.sets).filter(([name]) => !this.dressed.has(name) && !this.images[name]);
     this.loading = Promise.all([this.dress(), ...plain.map(async ([name, count]) => { this.images[name] = await Promise.all(Array.from({ length: count }, (_, i) => picture(`${name}${number(i)}.webp`))); })])
-      .then(() => { this.ready = true; }, () => {})                       // не скачалось: следующий кадр попробует ещё раз
+      .then(() => { this.ready = true; }, () => { this.retry = performance.now() + 3000; })      // не скачалось: попробуем ещё раз через 3 секунды
       .then(() => { this.busy = false; if (!this.wanted) this.free(); });
     return this.loading;
   }
@@ -74,18 +76,21 @@ export class Frames {
   cut(ctx, name, pose, dx = 0, dy = 0) { const [image, sx, sy, sw, sh, x, y] = this.worn.get(name + number(pose)); ctx.drawImage(image, sx, sy, sw, sh, x + dx, y + dy, sw / (2 * SCALE), sh / (2 * SCALE)); }
 }
 
+// Часть телевизоров показывает видео мимо страницы, и на холст попадает пустота. Тогда ролик не нужен, герой остаётся в зале
+function empty(canvas) { const small = document.createElement("canvas"); small.width = small.height = 8; const ctx = small.getContext("2d"); ctx.drawImage(canvas, 0, 0, 8, 8); return ctx.getImageData(0, 0, 8, 8).data.every((v, i) => i % 4 === 3 || v < 3); }
 let plate = null;                                                        // кадр ролика. Одновременно идёт один ролик, холст на всех общий
 // Сцена, где едет вся картинка, лежит роликом: так она и чёткая, и лёгкая. Ролик рисуем на том же canvas
 export class Clip {
   constructor(name, rate = 60) { this.name = name; this.rate = rate; }
   get file() { return `${this.name}.${document.createElement("video").canPlayType('video/mp4; codecs="avc1.640033"') ? "mp4" : "webm"}`; }
   fetch() { return download(this.file).catch(() => {}); }
-  free() { if (!this.video) return; this.stop(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute("src"); this.video.load(); this.video = this.loading = null; }
+  free() { this.wanted = false; if (!this.video) return; this.stop(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute("src"); this.video.load(); this.video = this.loading = null; }
   load() {
-    this.loading ??= (async () => {
+    this.wanted = true; this.loading ??= (async () => {
       const video = document.createElement("video");
       video.muted = video.playsInline = true; video.preload = "auto";
-      video.src = URL.createObjectURL(await download(this.file)); video.load(); this.video = video;
+      const blob = await download(this.file); if (!this.wanted) { this.loading = null; return; }        // пока качалось, началась другая игра
+      video.src = URL.createObjectURL(blob); video.load(); this.video = video;
       const seen = (_, about) => { this.keep(about.mediaTime); video.requestVideoFrameCallback(seen); }; video.requestVideoFrameCallback?.(seen);
     })().catch(() => { this.loading = null; });
     return this.loading;
@@ -93,13 +98,14 @@ export class Clip {
   // Кадр ролика вместе с его номером: герой рисуется по этому номеру и не расходится с залом ни на кадр
   keep(time) {
     const { video } = this; plate ??= document.createElement("canvas"); if (plate.width !== video.videoWidth) { plate.width = video.videoWidth; plate.height = video.videoHeight; }
-    plate.getContext("2d").drawImage(video, 0, 0); this.frame = Math.round(time * this.rate); this.shown = true;
+    plate.getContext("2d").drawImage(video, 0, 0); if (this.blind === undefined) this.blind = empty(plate); this.frame = Math.round(time * this.rate); this.shown = true;
   }
   // false значит, что ролик не загрузился или браузер не дал его включить: игра идёт дальше без него
-  play() { if (!this.video) return false; this.stuck = this.shown = false; this.frame = 0; if (this.video.currentTime) this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
+  play() { if (!this.video || this.blind) return false; this.stuck = this.shown = this.held = false; this.frame = 0; if (this.video.currentTime) this.video.currentTime = 0; this.video.playbackRate = 1; this.video.play().catch(() => { this.stuck = true; }); return true; }
   stop() { this.video?.pause(); }
+  hold(on) { if (on === this.held) return; this.held = on; if (on) this.stop(); else if (!this.over) this.video.play().catch(() => { this.stuck = true; }); }      // занятие на паузе, и ролик тоже
   rewind() { if (this.video) this.video.currentTime = 0; }                // заранее, чтобы следующий пуск был сразу
-  get over() { return this.stuck || this.video.ended; }
+  get over() { return this.stuck || this.blind || this.video.ended; }
   draw(ctx) { if (!this.video.requestVideoFrameCallback && this.video.readyState >= 2) this.keep(this.video.currentTime); if (this.shown) ctx.drawImage(plate, 0, 0, W, H); return this.shown; }
 }
 
@@ -107,7 +113,7 @@ export class Clip {
 // side: сколько запасной картинки нарисовано слева и справа от сцены. На широком окне видно её, а верх и низ не срезаются
 export function cover(ctx, w, h, focus, side = 0) {
   const k = Math.max(w / (W + 2 * side), h / H), left = Math.min(side * k, Math.max(w - (W + side) * k, w / 2 - focus * W * k));
-  ctx.imageSmoothingQuality = k * ctx.getTransform().a < 1.4 * SCALE ? "medium" : "low";       // уменьшать надо аккуратно, а почти один к одному хватает простого и быстрого
+  ctx.imageSmoothingQuality = k * ctx.canvas.width / w < 1.4 * SCALE ? "medium" : "low";       // уменьшать надо аккуратно, а почти один к одному хватает простого и быстрого
   ctx.translate(left, (h - H * k) / 2); ctx.scale(k, k);
 }
 
@@ -125,6 +131,8 @@ export function reach(coach, time) {
 export const preparing = (coach) => Boolean(coach) && ["setup", "still", "trial"].includes(coach.phase);
 
 export function loading(ctx, w, h) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(Math.min(w, h) * 0.06)}px "Golos Text", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("Загружаю картинки…", w / 2, h / 2); }
+// Кадр с ошибкой меньше обычного, и прежний герой выглядывал бы из-под него. Поэтому, пока один проявляется, другой исчезает
+export const fading = (sad) => Math.min(1, 2 - 2 * sad);
 export function dim(ctx, w, h, amount) { if (amount < 0.01) return; ctx.fillStyle = `rgba(16,10,44,${0.5 * amount})`; ctx.fillRect(0, 0, w, h); }
 
 export class Confetti {

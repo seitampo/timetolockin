@@ -2,29 +2,24 @@
 // здесь меняются только картинки игр и меню. Дневник не трогаем: играет временный человек, и ничего не сохраняется.
 import { $, button, choice, el, go, heading, show } from "../js/dom.js";
 import { EXERCISES } from "../js/exercises.js";
-import { GAMES } from "../js/games/index.js";
 import { drawLive } from "../js/live.js";
 import { Store } from "../js/storage.js";
-import { daysUntil } from "../js/wardrobe.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
 import { FishingGame } from "./fishing.js";
 import { preparing } from "./frames.js";
-import { Outfit } from "./wear.js";
 
 const LIST = [
-  { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше.", story: "Присел, и герой прячется" },
-  { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды.", story: "Чем прямее нога, тем сильнее тянет герой" },
+  { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше." },
+  { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды." },
 ];
-for (const { id, Game, story } of LIST) { GAMES[id] = Game; EXERCISES[id].story = story; }
 
 // Наряд герой берёт из гардероба приложения, и только те вещи, что открыты по дневнику
-Store.load(); const owner = Store.player; Outfit.open = (item) => Boolean(owner) && !daysUntil(owner, item);
+Store.load(); const owner = Store.player;
 Store.save = () => {}; Store.data = { players: [], current: null, muted: Store.data.muted, phone: false };
-Store.addPlayer("Проба", "right");
+Store.addPlayer("Проба", "right"); Store.player.sessions = owner?.sessions ?? [];
 
 function start(game, practice) {
-  for (const { Game } of LIST) if (Game !== game.Game) Game.free();
   $("gameName").textContent = game.name; $("how").src = `how/${game.id}.svg`;
   return startWorkout({ practice, view: "game", pain: null, only: game.id });
 }

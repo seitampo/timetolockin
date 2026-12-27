@@ -5,6 +5,7 @@ import { CAMERA_ERRORS } from "../problems.js";
 import { BODIES } from "../bodies.js";
 import { AREAS, EXERCISES, sideName } from "../exercises.js";
 import { Dates, Store, failsIn, levelOf, repsIn, sessionPoints, todayPlan, totalPoints, trainedArea } from "../storage.js";
+import { Outfit } from "../../new/wear.js";
 import { packCommand, packJob, readNews } from "../remote.js";
 import { Shooter } from "../shooter.js";
 import { $, el, go, page, panel, show } from "../dom.js";
@@ -15,7 +16,8 @@ export const Remote = { active: null };            // { shooter, job, pain, star
 
 export async function openRemote({ code, view, pain, only = null }) {
   const player = Store.player, area = only ? EXERCISES[only].area : player.area, items = todayPlan(player, pain, area).filter((i) => !only || i.exercise === only);
-  const bar = el("i"), kind = BODIES[EXERCISES[AREAS[area].order[0]].body].kind, job = packJob({ view, items, level: levelOf(totalPoints(player)).level });
+  Outfit.player = player;
+  const bar = el("i"), kind = BODIES[EXERCISES[AREAS[area].order[0]].body].kind, job = packJob({ view, items, look: Outfit.now, level: levelOf(totalPoints(player)).level });
   const remote = Remote.active = { job, pain, started: new Date(), news: null, clock: null, area };
   const shooter = remote.shooter = new Shooter(Camera, $("preview"), { onchange: draw, onnews: hear, onfail: failed });
   shooter.extra = { job };

@@ -1,6 +1,7 @@
 // «Что клюнуло?», разгибание ноги сидя. Герой мечтает о рыбе, а ловит хлам. Выпрямляешь ногу: удочка гнётся, тень поднимается.
 // Держишь: вода кипит. Опустил: улов вылетает на леске и падает в ящик. Последним он вытаскивает холодильник, а рыба в нём.
-import { Confetti, Frames, H, W, cover, dim, loading, near, pace, preparing, reach } from "./frames.js";
+import { t } from "../js/i18n.js";
+import { Confetti, Frames, H, W, cover, dim, fading, loading, near, pace, preparing, reach } from "./frames.js";
 import { BOX, TIPS } from "./tips.js";
 import { Dresser } from "./wear.js";
 
@@ -28,6 +29,8 @@ export class FishingGame {
 
   ownPrep = true;                                                        // подготовку показываем сами, поверх сцены
   get ratio() { return pace.ratio; }
+  get ready() { frames.load(); return frames.ready; }
+  get story() { return t`Чем прямее нога, тем сильнее тянет герой`; }
   finale = 5600;
 
   onEvent(event) {
@@ -66,11 +69,11 @@ export class FishingGame {
     const show = (name, position, options) => { frames.draw(ctx, name === "idle" || name === "err" ? `s${name}` : name, position, name === "joy" ? JOY : HERO, options); const list = TIPS[name], [x, y] = list[Math.round(options?.loop ? position % list.length : position) % list.length]; return [x * W, y * H]; };
     if (stands) return show("joy", this.time * 15, { loop: true });
     if (this.whip !== null) { this.whip += dt / 0.95; const at = Math.min(1, this.whip) * 17; if (this.whip >= 1) { this.whip = null; this.rest = 0; } return show("whip", at); }
-    let tip;
-    if (tight && this.pull > 0.97) tip = show("hold", this.time * 10, { loop: true });
-    else if (this.pull < 0.02) { this.rest += dt; tip = show("idle", this.rest * 7, { loop: true, smooth: true }); }
-    else { this.rest = 0; tip = show("pull", this.pull * 27); }
-    if (this.sad > 0.02) { const loose = show("err", this.slack, { alpha: Math.min(1, this.sad * 3) }); tip = mix(tip, loose, this.sad); }
+    let tip; const alpha = fading(this.sad);
+    if (tight && this.pull > 0.97) tip = show("hold", this.time * 10, { loop: true, alpha });
+    else if (this.pull < 0.02) { this.rest += dt; tip = show("idle", this.rest * 7, { loop: true, smooth: true, alpha }); }
+    else { this.rest = 0; tip = show("pull", this.pull * 27, { alpha }); }
+    if (this.sad > 0.02) { const loose = show("err", this.slack, { alpha: this.sad }); tip = mix(tip, loose, this.sad); }
     return tip;
   }
 

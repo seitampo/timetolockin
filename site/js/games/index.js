@@ -1,5 +1,6 @@
 // Игры, по одной на упражнение. Режим «Без игры» лежит в moves.js. Здесь только рисование: правила упражнения живут в coach.js.
 // У каждой есть onEvent(event), куда приходят события тренера, и draw(ctx, w, h, dt, coach).
+// «Музей» и «Рыбалка» с заводным героем идут на готовых кадрах из new/img. У таких игр есть ещё fetch (скачать), load (распаковать), free (отдать память) и ready (можно показывать).
 export { PLACES } from "./world.js";
 import { FlightGame } from "./flight.js";
 import { BridgeGame } from "./bridge.js";
@@ -8,4 +9,11 @@ import { SailGame } from "./sail.js";
 import { BowGame } from "./bow.js";
 import { LemonGame } from "./lemon.js";
 import { ChoirGame } from "./choir.js";
-export const GAMES = { seated: FlightGame, raise: BridgeGame, squat: FrogGame, arm_side: SailGame, arm_back: BowGame, fist: LemonGame, pinch: ChoirGame };
+import { PICTURES } from "../../new/frames.js";
+import { MuseumGame } from "../../new/museum.js";
+import { FishingGame } from "../../new/fishing.js";
+// В файле без интернета картинок рядом нет, поэтому там остаются нарисованные игры
+export const GAMES = { seated: PICTURES ? FishingGame : FlightGame, raise: BridgeGame, squat: PICTURES ? MuseumGame : FrogGame, arm_side: SailGame, arm_back: BowGame, fist: LemonGame, pinch: ChoirGame };
+
+// Распакованные кадры занимают сотни мегабайт, поэтому в памяти только игра этого упражнения. null: никакой
+export function keepOnly(exercise) { for (const [id, Game] of Object.entries(GAMES)) if (id !== exercise) Game.free?.(); }
