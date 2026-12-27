@@ -4,16 +4,17 @@ const WIDE = 190, TALL = 56, RAD = Math.PI / 180;
 const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const VERTEX = "attribute vec2 p; varying vec2 at; void main() { at = p; gl_Position = vec4(p, 0.0, 1.0); }";
-// Для каждой точки экрана ищем, куда смотрит луч. На быстром повороте берём несколько лучей вдоль движения, получается смаз
+// Для каждой точки экрана ищем, куда смотрит луч. На быстром повороте берём 20 лучей вдоль движения, получается смаз, а на месте хватает одного
 const FRAGMENT = `precision highp float; varying vec2 at; uniform sampler2D room; uniform vec2 open; uniform vec4 look; uniform vec2 size;
 void main() {
-  float c = cos(look.z), s = sin(look.z); vec2 q = mat2(c, s, -s, c) * (at * open); vec3 sum = vec3(0.0);
-  for (int i = 0; i < 8; i++) {
-    float yaw = look.x + look.w * (float(i) / 7.0 - 0.5); vec3 d = vec3(q.x, q.y * cos(look.y) + sin(look.y), cos(look.y) - q.y * sin(look.y));
+  float c = cos(look.z), s = sin(look.z); vec2 q = mat2(c, s, -s, c) * (at * open); vec3 sum = vec3(0.0); float count = 0.0;
+  for (int i = 0; i < 20; i++) {
+    if (i > 0 && abs(look.w) < 0.0008) break;
+    float yaw = look.x + look.w * ((float(i) + 0.5) / 20.0 - 0.5); vec3 d = vec3(q.x, q.y * cos(look.y) + sin(look.y), cos(look.y) - q.y * sin(look.y));
     vec2 lonlat = vec2(atan(d.x, d.z) + yaw, atan(d.y, length(d.xz)));
-    sum += texture2D(room, clamp(lonlat / size + 0.5, 0.001, 0.999)).rgb;
+    sum += texture2D(room, clamp(lonlat / size + 0.5, 0.001, 0.999)).rgb; count += 1.0;
   }
-  gl_FragColor = vec4(sum / 8.0, 1.0);
+  gl_FragColor = vec4(sum / count, 1.0);
 }`;
 
 export class Turn {
@@ -45,7 +46,7 @@ export class Turn {
     requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     // Пружина: камера разгоняется, чуть проскакивает и встаёт на место
-    const phone = this.box.clientWidth < this.box.clientHeight * 1.2, goal = this.to * (phone ? 36 : 45) + this.lean * 5;      // на узком экране встаём так, чтобы герой был посередине
+    const phone = this.box.clientWidth < this.box.clientHeight * 1.2, goal = this.to * (!phone ? 45 : this.to > 0 ? 40 : 36) + this.lean * 5;      // на узком экране встаём так, чтобы герой или человек был посередине
     if (STILL) { this.yaw = goal; this.speed = 0; } else for (let i = 0; i < 4; i += 1) { this.speed += ((goal - this.yaw) * 24 - this.speed * 7.4) * (dt / 4); this.yaw += this.speed * (dt / 4); }
     this.near += ((this.to ? 1 : 0) - this.near) * Math.min(1, dt * 3);
     this.draw(now);
