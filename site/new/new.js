@@ -8,6 +8,7 @@ import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFram
 import { MuseumGame } from "./museum.js";
 import { FishingGame } from "./fishing.js";
 import { CraneGame } from "./crane.js";
+import { ClawGame } from "./claw.js";
 import { HelicopterGame } from "./helicopter.js";
 import { preparing } from "./frames.js";
 
@@ -15,6 +16,7 @@ const LIST = [
   { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше." },
   { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды." },
   { id: "raise", name: "Переезд на кране", Game: CraneGame, cover: "img/cover-crane.webp", text: "Подъём прямой ноги лёжа. Поднимаешь ногу, и кран поднимает вещь к окну. Держишь, и герой затаскивает её в комнату." },
+  { id: "fist", name: "Автомат с игрушками", how: false, Game: ClawGame, cover: "img/cover-claw.webp", text: "Кулак. Сжал кулак, и клешня взяла игрушку. Раскрыл ладонь, и она упала в лоток." },
   { id: "arm_side", name: "Спасатель", Game: HelicopterGame, cover: "img/cover-helicopter.webp", text: "Рука в сторону. Поднял руку, и вертолёт взлетел. Держишь, и кот переходит с крыши в кабину." },
 ];
 
@@ -23,21 +25,23 @@ Store.load(); const owner = Store.player;
 Store.save = () => {}; Store.data = { players: [], current: null, muted: Store.data.muted, phone: false };
 Store.addPlayer("Проба", "right"); Store.player.sessions = owner?.sessions ?? [];
 
+let shown = true;                                                        // к кулаку рисунка движения пока нет
 function start(game, practice) {
-  $("gameName").textContent = game.name; $("how").src = `how/${game.id}.svg`;
+  $("gameName").textContent = game.name; shown = game.how !== false; if (shown) $("how").src = `how/${game.id}.svg`;
   return startWorkout({ practice, view: "game", pain: null, only: game.id });
 }
 
 // Человек в углу показывает движение, пока игрок готовится. Рисунок смотрит вправо, для левой стороны переворачиваем
 function drawHow() {
   const coach = Workout.active?.coach, how = $("how");
-  how.hidden = !preparing(coach); how.classList.toggle("left", coach?.side === "left");
+  how.hidden = !preparing(coach) || !shown; how.classList.toggle("left", coach?.side === "left");
 }
 
 function menu() {
   const card = (game) => el("li", {}, el("img", { src: game.cover, alt: "" }), el("div", {},
     el("h2", {}, game.name), el("p", {}, game.text),
-    game.id === "arm_side" ? choice("Какая рука", [["right", "Правая рука"], ["left", "Левая рука"]], Store.player.arm, (arm) => { Store.player.arm = arm; }) : EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
+    EXERCISES[game.id].body === "hand" || game.id === "arm_side" ? choice("Какая рука", [["right", "Правая рука"], ["left", "Левая рука"]], Store.player.arm, (arm) => { Store.player.arm = arm; })
+      : EXERCISES[game.id].oneSide ? choice("Какая нога", [["right", "Правая нога"], ["left", "Левая нога"]], Store.player.leg, (leg) => { Store.player.leg = leg; }) : null,
     el("div", { class: "row" }, button("Играть", () => start(game, false), "primary"), button("Без камеры", () => start(game, true)))));
   const phone = choice("Чем снимать", [[false, "Камера этого устройства"], [true, "Телефон снимает, игра здесь"]], Store.data.phone, (on) => { Store.data.phone = on; });
   show("page", null, el("div", { class: "sheet" }, el("header", {}, heading("Проба новых игр")), el("div", { class: "row" }, phone), el("ul", { class: "pick" }, LIST.map(card)),

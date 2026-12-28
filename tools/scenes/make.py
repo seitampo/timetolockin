@@ -1,4 +1,4 @@
-# Снятые кадры -> картинки игры. Нужен pillow. python make.py fishing|museum|crane|closet|room|call папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear]. Потом trim.py, а ролики музея делает clip60.py
+# Снятые кадры -> картинки игры. Нужен pillow. python make.py fishing|museum|crane|claw|closet|room|call папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear]. Потом trim.py, а ролики музея делает clip60.py
 # Каждая картинка в двух размерах: img/ для ноутбука и телевизора (кадр 2560) и img/s/ для телефона (кадр 1600).
 import sys,os,re,json,glob,math
 from multiprocessing import Pool
@@ -7,9 +7,9 @@ GAME,SRC,SITE=sys.argv[1],sys.argv[2].rstrip('/')+'/',sys.argv[3].rstrip('/')+'/
 R,H,S=*dict(closet=(2160,1600),room=(2160,1584),call=(2160,1584)).get(GAME,(2560,1440)),.625;IMG=SITE+'img/'
 BOX=dict(hero=(.18,.645,.41,1),joy=(.18,.515,.41,1),foam=(.60,.86,.29,.765),door=(.515,.74,.405,.955),low=(.12,.46,.10,.74),head=(.78,1,.70,1))      # слева, справа, снизу, сверху
 CROP=dict(fishing=dict(idle='hero',pull='hero',hold='hero',whip='hero',err='hero',joy='joy',door='door'),museum=dict(low='low',idle='low',err='low')).get(GAME,{})
-ALPHA=dict(fishing=('item','fr','foam','burst','shade','hook'),museum=('head',)).get(GAME,())
+ALPHA=dict(fishing=('item','fr','foam','burst','shade','hook'),museum=('head',),claw=('claw','fing','toy','gold','car','cord','near')).get(GAME,())
 NAME=lambda k:'s'+k if GAME=='fishing' and k in('idle','err') else k          # у двух игр есть кадры idle и err
-BG=dict(fishing='bg00',crane='bg00',museum='home',closet='stand00').get(GAME,'hero00')
+BG=dict(fishing='bg00',crane='bg00',museum='home',closet='stand00',claw='bg00').get(GAME,'hero00')
 CURVE=[min(255,max(0,int(255*(.5+(x/255-.5)*1.07-.03*math.sin(x/255*6.283)*.35)))) for x in range(256)]*3
 fl=lambda v:int(v+1e-3)
 def rect(b):x,y=fl(b[0]*R),H-fl(b[3]*H);return x,y,fl(b[1]*R),H-fl(b[2]*H)
@@ -39,7 +39,8 @@ def crop(a):      # кусок с героем кладём на фон, обр�
     d=Image.open(SRC+'done.png').crop((x0,y0,x1,y1));save(Image.composite(grade(full).crop(at),d,m.point(lambda v:min(255,v*2))),n)
 def alpha(a):
     f,n=a
-    if n.startswith('shade'):save(Image.open(f).convert('RGBA'),n)
+    if n.startswith('knear'):i=Image.open(SRC+'done.png').convert('RGB');i.putalpha(Image.open(f).convert('RGBA').getchannel('A'));save(i,n)      # ближний ряд кучи это сам фон, вырезанный по форме игрушек
+    elif n.startswith('shade'):save(Image.open(f).convert('RGBA'),n)
     else:save(tone_alpha(Image.open(f).convert('RGBA')),n)
 def wear(n):
     P={}
@@ -85,10 +86,10 @@ if __name__=='__main__':
         for f in glob.glob(SRC+'tips-*.json'):T.setdefault(os.path.basename(f).split('-')[1],{}).update(json.load(open(f)))
         open(SITE+'crane-data.js','w').write('// Посчитано в Blender вместе с картинками (tools/scenes/crane.py и make.py).\n// AT: где картинка лежит на сцене 1280 на 720 (слева, сверху, ширина, высота)\nexport const AT = '+json.dumps(D)+';\n// KEY: верх ключа героя на каждом кадре, туда цепляется крюк\nexport const KEY = '+json.dumps({k:[[round(v[j][0]*1280,1),round(v[j][1]*720,1)] for j in sorted(v)] for k,v in T.items() if k in('tug','cheer','snag','fly','sit')})+';\n')
     if 'bg' in WHAT:
-        i=grade(contact(Image.open(SRC+BG+'.webp').convert('RGB')));save(i,dict(fishing='bg00',museum='home00',crane='cbg00').get(GAME,GAME+'00'),90);x=(i.width-R)//2;i.crop((x,0,x+R,H)).save(SRC+'done.png',compress_level=1)
+        i=grade(contact(Image.open(SRC+BG+'.webp').convert('RGB')));save(i,dict(fishing='bg00',museum='home00',crane='cbg00',claw='kbg00').get(GAME,GAME+'00'),90);x=(i.width-R)//2;i.crop((x,0,x+R,H)).save(SRC+'done.png',compress_level=1)
     with Pool(4) as P:
         if 'crop' in WHAT:P.map(crop,[(f,NAME(k)+i,BOX[CROP[k]]) for f,k,i in files(CROP)])
-        if 'alpha' in WHAT:P.map(alpha,[(f,k+i) for f,k,i in files(ALPHA)]);P.map(beam,[f for f,_,_ in files(('beam',))])
+        if 'alpha' in WHAT:P.map(alpha,[(f,('k' if GAME=='claw' else '')+k+i) for f,k,i in files(ALPHA)]);P.map(beam,[f for f,_,_ in files(('beam',))])
         if 'wear' in WHAT:
             js=SITE+'wear-data.js';data=json.loads(open(js).read().split('= ',1)[1].rstrip(';\n')) if os.path.exists(js) else {}
             data[GAME]=dict(P.map(wear,sorted({re.search(r'pos-(.+)@',f)[1] for f in glob.glob(SRC+'pos-*@*.json')}),1))

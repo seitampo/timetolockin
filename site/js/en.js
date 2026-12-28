@@ -101,6 +101,7 @@ export const EN = {
   "Раскрой ладонь": "Open your hand",
   "Сожми кулак, как удобно, и замри": "Make a fist as tight as is comfortable, then freeze",
   "Сжимаешь кулак, и из лимона течёт сок": "Make a fist and juice runs from the lemon",
+  "Сжал кулак, и клешня взяла игрушку": "Make a fist and the claw grabs a toy",
   "Сожми чуть сильнее": "Close your hand a bit more",
   "Сжимай плавнее": "Close more smoothly",
   "Раскрывай плавнее": "Open more smoothly",

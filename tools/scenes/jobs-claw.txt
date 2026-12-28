@@ -1,0 +1,17 @@
+claw_machine.py bg 0 80 100
+claw_machine.py claw 0-12 48 100
+claw_machine.py fing 0-12 48 100
+claw_machine.py toy 0-9 64 100
+claw_machine.py car 0 64 100
+claw_machine.py cord 0 64 100
+claw_machine.py gold 0 128 100
+claw_machine.py near 0 80 100
+claw_machine.py grip 0-9 48 100
+claw_machine.py joy 0-6 48 100
+claw_machine.py joy 7-13 48 100
+claw_machine.py err 0-5 48 100
+claw_machine.py hold 0-7 48 100
+claw_machine.py fin 0-5 48 100
+claw_machine.py fin 6-11 48 100
+claw_machine.py idle 0-5 48 100
+claw_machine.py idle 6-11 48 100
