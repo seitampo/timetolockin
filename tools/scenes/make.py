@@ -1,4 +1,4 @@
-# Снятые кадры -> картинки игры. Нужен pillow. python make.py fishing|museum|claw|closet|room|call папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear]. Потом trim.py, а ролики музея делает clip60.py
+# Снятые кадры -> картинки игры. Нужен pillow. python make.py fishing|museum|crane|claw|closet|room|call папка_с_кадрами папка_site/new [что: bg,crop,alpha,wear]. Потом trim.py, а ролики музея делает clip60.py
 # Каждая картинка в двух размерах: img/ для ноутбука и телевизора (кадр 2560) и img/s/ для телефона (кадр 1600).
 import sys,os,re,json,glob,math
 from multiprocessing import Pool
@@ -9,7 +9,7 @@ BOX=dict(hero=(.18,.645,.41,1),joy=(.18,.515,.41,1),foam=(.60,.86,.29,.765),door
 CROP=dict(fishing=dict(idle='hero',pull='hero',hold='hero',whip='hero',err='hero',joy='joy',door='door'),museum=dict(low='low',idle='low',err='low')).get(GAME,{})
 ALPHA=dict(fishing=('item','fr','foam','burst','shade','hook'),museum=('head',),claw=('claw','fing','toy','gold','car','cord','near')).get(GAME,())
 NAME=lambda k:'s'+k if GAME=='fishing' and k in('idle','err') else k          # у двух игр есть кадры idle и err
-BG=dict(fishing='bg00',museum='home',closet='stand00',claw='bg00').get(GAME,'hero00')
+BG=dict(fishing='bg00',crane='bg00',museum='home',closet='stand00',claw='bg00').get(GAME,'hero00')
 CURVE=[min(255,max(0,int(255*(.5+(x/255-.5)*1.07-.03*math.sin(x/255*6.283)*.35)))) for x in range(256)]*3
 fl=lambda v:int(v+1e-3)
 def rect(b):x,y=fl(b[0]*R),H-fl(b[3]*H);return x,y,fl(b[1]*R),H-fl(b[2]*H)
@@ -64,9 +64,29 @@ def wear(n):
 def beam(f):      # только прибавка света: кадр с лучом минус тот же зал без луча
     n=os.path.basename(f)[:-5];i=Image.open(f).convert('RGB').resize((1280,720),Image.LANCZOS);z=plain().resize((1280,720),Image.LANCZOS);save(ImageChops.subtract(i,z).filter(ImageFilter.GaussianBlur(1)).point(lambda v:max(0,v-4)),n,82)
 def files(kinds):return [(f,m[1],m[2]) for f in sorted(glob.glob(SRC+'*.webp')) if (m:=re.match(r'([a-z]+)(\d\d)\.webp$',os.path.basename(f))) and m[1] in kinds]
+# «Переезд на кране»: каждая картинка со своим местом на сцене -> site/new/crane-data.js
+def shadow(name):  # насколько вещь затеняет комнату: чёрная картинка, прозрачность по отношению двух снимков
+    import numpy as np;f=lambda n:np.asarray(Image.open(f'{SRC}{n}-{name}.webp' if name=='hero' else f'{SRC}{n}{name}.webp').convert('RGB').filter(ImageFilter.GaussianBlur(2)),np.float32)+3
+    k=np.clip((1-(f('dark')/f('clear')).mean(2)-.05)*1.06,0,.75);u=lambda n:np.minimum(1,np.minimum(np.arange(n),np.arange(n)[::-1])/50);k=k*u(k.shape[0])[:,None]*u(k.shape[1]);o=Image.new('RGBA',k.shape[::-1],(22,20,58,0));o.putalpha(Image.fromarray((k*255).astype('uint8')).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(4)));return o
+def spot(n):return json.load(open(f'{SRC}at-{n}.json'))
+def crane(a):
+    src,out=a
+    if src.startswith('shade'):i,at=shadow(src[6:]),spot('dark-hero' if src=='shade-hero' else 'dark'+src[6:])
+    else:
+        i,at=Image.open(f'{SRC}{src}.webp').convert('RGBA'),spot(src)
+        if src.startswith('put'):       # низ ножек утоплен в пол, туда не попадает свет: чёрное убираем, на экране это закрыл бы пол
+            r,g,b_,a_=i.split();k=ImageChops.lighter(ImageChops.lighter(r,g),b_).point(lambda v:255 if v<14 else 0);i.putalpha(ImageChops.subtract(a_,k.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.7))))
+        i=tone_alpha(i)
+    b=i.getchannel('A').point(lambda v:255 if v>3 else 0).getbbox();i=i.crop(b);save(i.resize((i.width//4,i.height//4),Image.LANCZOS) if src.startswith('shade') else i,out);return out,[(at[0]+b[0])/2,(at[1]+b[1])/2,(b[2]-b[0])/2,(b[3]-b[1])/2]
 if __name__=='__main__':
+    if GAME=='crane' and 'alpha' in WHAT:
+        L=[('crane00','crane00'),('truck00','truck00'),('hook00','chook00'),('shade-hero','cshade00')]+[(f'shade-{i:02d}',f'shad{i:02d}') for i in range(8)]+[(f'{k}{i:02d}',)*2 for k in('hang','load','put') for i in range(8)]
+        with Pool(4) as P:D=dict(P.map(crane,L))
+        T={}
+        for f in glob.glob(SRC+'tips-*.json'):T.setdefault(os.path.basename(f).split('-')[1],{}).update(json.load(open(f)))
+        open(SITE+'crane-data.js','w').write('// Посчитано в Blender вместе с картинками (tools/scenes/crane.py и make.py).\n// AT: где картинка лежит на сцене 1280 на 720 (слева, сверху, ширина, высота)\nexport const AT = '+json.dumps(D)+';\n// KEY: верх ключа героя на каждом кадре, туда цепляется крюк\nexport const KEY = '+json.dumps({k:[[round(v[j][0]*1280,1),round(v[j][1]*720,1)] for j in sorted(v)] for k,v in T.items() if k in('tug','cheer','snag','fly','sit')})+';\n')
     if 'bg' in WHAT:
-        i=grade(contact(Image.open(SRC+BG+'.webp').convert('RGB')));save(i,dict(fishing='bg00',museum='home00',claw='kbg00').get(GAME,GAME+'00'),90);x=(i.width-R)//2;i.crop((x,0,x+R,H)).save(SRC+'done.png',compress_level=1)
+        i=grade(contact(Image.open(SRC+BG+'.webp').convert('RGB')));save(i,dict(fishing='bg00',museum='home00',crane='cbg00',claw='kbg00').get(GAME,GAME+'00'),90);x=(i.width-R)//2;i.crop((x,0,x+R,H)).save(SRC+'done.png',compress_level=1)
     with Pool(4) as P:
         if 'crop' in WHAT:P.map(crop,[(f,NAME(k)+i,BOX[CROP[k]]) for f,k,i in files(CROP)])
         if 'alpha' in WHAT:P.map(alpha,[(f,('k' if GAME=='claw' else '')+k+i) for f,k,i in files(ALPHA)]);P.map(beam,[f for f,_,_ in files(('beam',))])

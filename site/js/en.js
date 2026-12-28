@@ -45,6 +45,7 @@ export const EN = {
   "Присядь неглубоко, как удобно, и замри": "Do a shallow, comfortable squat, then freeze",
   "Присел, и герой прячется": "Squat and the hero hides",
   "Чем прямее нога, тем сильнее тянет герой": "The straighter your leg, the harder the hero pulls",
+  "Поднимаешь ногу, и кран поднимает вещь к окну": "Raise your leg and the crane lifts things to the window",
   "Приседаешь, и лягушка готовится к прыжку": "Squat and the frog gets ready to jump",
   "Чуть ниже": "A bit lower",
   "Приседай плавнее": "Squat more smoothly",
