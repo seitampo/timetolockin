@@ -7,12 +7,14 @@ import { Store } from "../js/storage.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
 import { MuseumGame } from "./museum.js";
 import { FishingGame } from "./fishing.js";
+import { CraneGame } from "./crane.js";
 import { HelicopterGame } from "./helicopter.js";
 import { preparing } from "./frames.js";
 
 const LIST = [
   { id: "squat", name: "Ночь в музее", Game: MuseumGame, cover: "img/cover-museum.webp", text: "Приседание. Присел, и герой спрятался от камеры охраны. Встал, и он перебежал дальше." },
   { id: "seated", name: "Что клюнуло?", Game: FishingGame, cover: "img/cover-fishing.webp", text: "Разгибание ноги сидя. Выпрямляешь ногу, и герой тянет улов из воды." },
+  { id: "raise", name: "Переезд на кране", Game: CraneGame, cover: "img/cover-crane.webp", text: "Подъём прямой ноги лёжа. Поднимаешь ногу, и кран поднимает вещь к окну. Держишь, и герой затаскивает её в комнату." },
   { id: "arm_side", name: "Спасатель", Game: HelicopterGame, cover: "img/cover-helicopter.webp", text: "Рука в сторону. Поднял руку, и вертолёт взлетел. Держишь, и кот переходит с крыши в кабину." },
 ];
 
