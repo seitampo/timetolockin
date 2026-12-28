@@ -109,7 +109,7 @@ function onCoachEvent(event) {
   if (type === "calibrated") { Sound.play("ready"); Sound.say(ex.trial, true); }
   if (type === "trialDone") { Sound.play("hit"); cue(t`Запомнил!`, ex.down, "good", 1.8, false); Sound.say(t`Запомнил. ${ex.down}`, true); }
   if (type === "ready") { cue(t`Начали!`, upText(ex, coach.part), "good", 1.4, false); Sound.say(t`Начали. ${upText(ex, coach.part)}`, true); }
-  if (type === "zone") Sound.play(ex.parts ? "finger" : "zone", coach.part);
+  if (type === "zone") Sound.play(ex.parts ? "finger" : "zone", coach.part, work.scene.flight);         // герой ещё летит к клавише: нота звучит, когда он приземлится
   if (type === "second") Sound.play("tick", coach.holdSeconds - event.left);
   if (type === "hit") { Sound.play("hit"); if (coach.repsDone < 2) Sound.say(ex.down, true); }
   if (type === "fail") failed(event, ex);

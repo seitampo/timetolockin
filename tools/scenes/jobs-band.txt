@@ -1,0 +1,16 @@
+bg 0 72
+win 0 64
+keys 0 64
+keys 1 64
+band 0 48
+band 1 48
+band 2 48
+band 3 48
+idle 0-11 32
+duck 0-9 32
+leap 0-9 32
+hold 0-11 32
+err 0-9 32
+joy 0-7 32
+joy 8-15 32
+note 0-7 48

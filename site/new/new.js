@@ -10,6 +10,7 @@ import { FishingGame } from "./fishing.js";
 import { CraneGame } from "./crane.js";
 import { ClawGame } from "./claw.js";
 import { HelicopterGame } from "./helicopter.js";
+import { OrchestraGame } from "./orchestra.js";
 import { preparing } from "./frames.js";
 
 const LIST = [
@@ -18,6 +19,7 @@ const LIST = [
   { id: "raise", name: "Переезд на кране", Game: CraneGame, cover: "img/cover-crane.webp", text: "Подъём прямой ноги лёжа. Поднимаешь ногу, и кран поднимает вещь к окну. Держишь, и герой затаскивает её в комнату." },
   { id: "fist", name: "Автомат с игрушками", how: false, Game: ClawGame, cover: "img/cover-claw.webp", text: "Кулак. Сжал кулак, и клешня взяла игрушку. Раскрыл ладонь, и она упала в лоток." },
   { id: "arm_side", name: "Спасатель", Game: HelicopterGame, cover: "img/cover-helicopter.webp", text: "Рука в сторону. Поднял руку, и вертолёт взлетел. Держишь, и кот переходит с крыши в кабину." },
+  { id: "pinch", name: "Оркестр", how: false, Game: OrchestraGame, cover: "img/cover-orchestra.webp", text: "Касания пальцев. Коснулся пальца, и герой прыгнул на клавишу. Она звучит, а над ней просыпается музыкант." },
 ];
 
 // Наряд герой берёт из гардероба приложения, и только те вещи, что открыты по дневнику
