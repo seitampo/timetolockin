@@ -46,7 +46,7 @@ export class SlingshotGame {
 
   draw(ctx, w, h, dt, coach) {
     const flip = coach?.side === "left"; if (frames.dresser && coach) frames.dresser.mirror = flip;      // человек стоит другим боком: вся сцена зеркально
-    if (!frames.ready) { frames.load(); loading(ctx, w, h); return; }
+    frames.load(); if (!frames.ready) { loading(ctx, w, h); return; }
     this.time += dt; pace.tick(dt); this.step(dt, coach);
     ctx.save(); this.camera(ctx, w, h, dt, flip);
     frames.draw(ctx, "slingbg", 0, [-SIDE, 0, W + 2 * SIDE, H]);
@@ -163,10 +163,16 @@ export class SlingshotGame {
     if (alpha > 0.01) {
       if (this.yes !== null) frames.cut(ctx, "yes", Math.min(POSES.yes - 1, Math.floor(this.yes * POSES.yes)));
       else if (this.tight && this.arm > 0.985) frames.round(ctx, "hold", this.time * 8 % POSES.hold);
-      else if (this.arm < 0.012) frames.round(ctx, "idle", this.time * 3 % POSES.idle);
+      else if (this.arm < 0.012) this.calm(ctx);
       else frames.cut(ctx, "pull", this.pose);
     }
     ctx.globalAlpha = was * this.sad; if (this.sad > 0.02) frames.round(ctx, "err", this.time * 7 % POSES.err); ctx.globalAlpha = was;
+  }
+  // Стоит и ждёт. Кадр 4 моргает: его показываем коротко и с соседями не смешиваем, иначе глаза двоятся
+  calm(ctx) {
+    const p = this.time * 3 % POSES.idle, i = Math.floor(p); if (i !== 3 && i !== 4) { frames.round(ctx, "idle", p); return; }
+    if (i === 4 && p < 4.45) { frames.cut(ctx, "idle", 4); return; }
+    const was = ctx.globalAlpha, part = i === 4 ? 1 : p - 3; if (part < 1) frames.cut(ctx, "idle", 3); ctx.globalAlpha = was * part; frames.cut(ctx, "idle", 5); ctx.globalAlpha = was;
   }
   get pose() { return Math.round(clamp(this.arm) * (POSES.pull - 1)); }
   // Что в руке у героя на том кадре, который сейчас виден: кожанка, концы резинки, мяч
