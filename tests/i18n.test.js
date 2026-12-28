@@ -12,7 +12,7 @@ globalThis.matchMedia = () => ({ matches: false }); globalThis.screen = { width:
 const { SLOTS } = await import("../site/new/wear.js");
 
 const site = new URL("../site/", import.meta.url), read = (file) => fs.readFileSync(new URL(file, site), "utf8");
-const files = [...["js/", "js/screens/"].flatMap((folder) => fs.readdirSync(new URL(folder, site)).filter((f) => f.endsWith(".js")).map((f) => folder + f)), "phone/phone.js", "new/museum.js", "new/fishing.js", "new/crane.js", "new/claw.js", "new/helicopter.js"].filter((f) => !/\/(i18n|en)\.js/.test(f));
+const files = [...["js/", "js/screens/"].flatMap((folder) => fs.readdirSync(new URL(folder, site)).filter((f) => f.endsWith(".js")).map((f) => folder + f)), "phone/phone.js", "new/museum.js", "new/fishing.js", "new/crane.js", "new/claw.js", "new/helicopter.js", "new/slingshot.js"].filter((f) => !/\/(i18n|en)\.js/.test(f));
 
 // Находит все t`...` в коде. Внутри ${} могут быть свои строки и скобки, поэтому считаем скобки, а не ищем до первой кавычки
 function keysIn(code) {

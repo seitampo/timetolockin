@@ -84,6 +84,7 @@ export const EN = {
   "Верни руку": "Bring your arm back",
   "Плавно верни": "Return slowly",
   "Плавно отведи руку назад, как удобно, и замри": "Slowly move your arm back as far as is comfortable, then freeze",
+  "Отводишь руку назад, и рогатка натягивается": "Move your arm back and the slingshot stretches",
   "Отводишь руку назад, и лук натягивается": "Move your arm back and the bow is drawn",
   "Чуть дальше назад": "A bit further back",
   "Отводи плавнее": "Move back more smoothly",
