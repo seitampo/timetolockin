@@ -64,6 +64,7 @@ export const EN = {
   "Подними прямую руку в сторону": "Raise your straight arm to the side",
   "Опусти руку": "Lower your arm",
   "Плавно подними руку в сторону, как удобно, не выше плеча, и замри": "Slowly raise your arm to the side as far as is comfortable, not above the shoulder, then freeze",
+  "Касаешься пальца, и в окошке просыпается музыкант": "Touch a finger and a musician wakes up in the window",
   "Поднимаешь руку, и вертолёт летит за котом": "Raise your arm and the helicopter flies to the cat",
   "Поднимаешь руку, и яхта ставит парус": "Raise your arm and the yacht hoists its sail",
   "Не наклоняй корпус": "Don't lean your body",

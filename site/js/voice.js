@@ -20,10 +20,18 @@ export const Sound = {
     gain.gain.setValueAtTime(0.0001, at); gain.gain.exponentialRampToValueAtTime(volume, at + 0.015); gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
     osc.connect(gain).connect(this.context.destination); osc.start(at); osc.stop(at + seconds + 0.02);
   },
-  play(name, step = 0) {
+  // Шорох: барабан, маракасы. from: ниже этой частоты звука нет
+  hiss(seconds, volume, delay = 0, from = 5000) {
+    if (!this.context || this.muted) return;
+    const { context } = this, at = context.currentTime + delay, source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
+    if (!this.noise) { this.noise = context.createBuffer(1, context.sampleRate / 2, context.sampleRate); const data = this.noise.getChannelData(0); for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1; }
+    source.buffer = this.noise; filter.type = "highpass"; filter.frequency.value = from; gain.gain.setValueAtTime(volume, at); gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    source.connect(filter).connect(gain).connect(context.destination); source.start(at); source.stop(at + seconds + 0.02);
+  },
+  play(name, step = 0, delay = 0) {
     if (name === "tick") this.note(440 * 2 ** (step * 2 / 12), 0.18, 0.1);
     if (name === "zone") this.note(392, 0.2, 0.1);
-    if (name === "finger") this.note([523, 587, 659, 784][step], 0.7, 0.13);         // у каждого пальца своя нота
+    if (name === "finger") this.note([523, 587, 659, 784][step], 0.7, 0.13, delay);         // у каждого пальца своя нота
     if (name === "hit") [523, 659, 784].forEach((f, i) => this.note(f, 0.4, 0.12, i * 0.07));
     if (name === "good") this.note(988, 0.35, 0.08, 0.05, "sine");
     if (name === "fail") [330, 262, 196].forEach((f, i) => this.note(f, 0.32, 0.13, i * 0.13));
