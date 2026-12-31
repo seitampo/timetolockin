@@ -14,6 +14,7 @@ import { Judge, describeLeg } from "../site/hint/judge.js";
 function play(slips, side = "right", id = "arm_back") {
   const judge = new Judge(id), quiet = Object.fromEntries(Object.entries(EXERCISES[id].errors).map(([key, { test, ...error }]) => [key, error]));
   const coach = new Coach({ ...EXERCISES[id], errors: quiet }, { reps: 99, hold: 0.5, leg: side }, CONFIG, { start: () => judge }), answers = [];
+  judge.stand = () => coach.rest;
   let frame = 0, p = 0;
   const go = (seconds, target, slip) => { const from = p, count = Math.round(seconds * 25); for (let i = 1; i <= count; i += 1) { p = from + (target - from) * i / count; frame += 1; for (const e of coach.update(frame / 25, slip === null ? null : pose(id, p, side, slip), 640, 480)) if (e.type === "rep") answers.push(judge.last); } };
   const rep = (slip) => { go(1, 1, slip); go(0.8, 1, slip); go(1, 0, slip); go(0.6, 0, {}); };
@@ -58,3 +59,15 @@ test("приседание: числа те же, что у модели сай�
   const face = Math.sign(points[0].toe.x - points[0].heel.x), site = KneeModel.settings.exercises.squat, both = [describeLeg(points, face, 5, site), KneeModel.describe(points, face, 5, site)];
   both[0].forEach((n, i) => assert.ok(Math.abs(n - both[1][i]) < 1e-9));
 });
+for (const [id, slip, cause] of [["arm_back", { lean: 22 }, "lean_forward"], ["squat", { heel: 0.03 }, "heels_up"]]) test(`${id}: эталон ловит ошибку до образца и в образец её не берёт`, () => {
+  const { answers } = play([slip, slip, {}, {}, {}, slip, {}], "right", id);
+  assert.deepEqual(kinds(answers), [cause, cause, "sample", "sample", "sample", cause, "same"]);
+  assert.ok(answers[0].early); assert.ok(!answers[5].early);
+  const { own, now, at } = answers[0]; assert.deepEqual(Object.keys(own[at]).sort(), Object.keys(now[at]).sort());      // эталон можно нарисовать поверх попытки
+  for (const p of Object.values(own[at])) assert.ok(Number.isFinite(p.x) && Math.abs(p.x) < 2 && Math.abs(p.y) < 4);
+});
+test("человек всегда двигается не как эталон: после трёх отказов берём как есть", () => {
+  const slip = { lean: 22 };
+  assert.deepEqual(kinds(play([slip, slip, slip, slip]).answers), ["lean_forward", "lean_forward", "lean_forward", "sample"]);
+});
+test("рука назад: эталон и образец отсчитываем от одного обычного движения", () => assert.deepEqual(CAUSE.template.usual, CAUSE.usual));

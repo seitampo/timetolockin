@@ -13,6 +13,7 @@ from sklearn.linear_model import LogisticRegression
 from datasets import load
 from features import EXERCISES, describe, fit_usual, make_rep, split
 from model import FIRST, compare_with_self, own_reps
+from template import Template, average_poses, resting
 
 EXERCISE = "arm_back"
 SURE = 0.5                         # называем причину, только если она вероятнее всех остальных ответов вместе
@@ -28,7 +29,8 @@ def prepare(samples=FIRST):
     raw = [r for r in raw if r["kind"] == "correct" or r["kind"] in KEYS]
     reps, wrong = [make_rep(r["joints"], EXERCISE) for r in raw], np.array([r["wrong"] for r in raw])
     own = own_reps(wrong, np.array([r.get("session", r["person"]) for r in raw]))
-    return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, own=[o[:samples] for o in own],
+    return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, own=[o[:samples] for o in own], rest=resting(reps), joints=[r["joints"] for r in raw],
+                session=np.array([r.get("session", r["person"]) for r in raw]),
                 kind=np.array([r["kind"] for r in raw]), people=np.array([r["person"] for r in raw]))
 
 
@@ -91,9 +93,9 @@ def settings(model):
 def export():
     data = prepare()
     model = CauseModel().fit(data, np.arange(len(data["wrong"])))
-    OUT.parent.mkdir(exist_ok=True)
+    ready = settings(model) | dict(template=Template().fit(data, np.arange(len(data["wrong"]))).settings() | average_poses(data, "arm"))
     OUT.write_text("// Собирает ml/cause.py, руками не меняем. Обучено на REHAB26 (CC BY-NC 4.0): 5 человек, рука назад, рабочая рука к камере.\n"
-                   f"export const CAUSE = {json.dumps(settings(model), ensure_ascii=False)};\n", encoding="utf-8")
+                   f"export const CAUSE = {json.dumps(ready, ensure_ascii=False)};\n", encoding="utf-8")
     print(f"Готово: {OUT.name}, повторов {len(data['wrong'])}")
 
 

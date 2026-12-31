@@ -12,6 +12,7 @@ from cause import SURE, CauseModel
 from datasets import DATA, load
 from features import EXERCISES, body_angles, split
 from model import FIRST, own_reps
+from template import Template, average_poses, resting
 
 CAP = 75                                      # глубже игра не просит: кадры глубже убираем
 WHOLE = set("AJKLMNORS")                      # люди squat6err, у которых точки не сломаны
@@ -54,7 +55,7 @@ def camera():
         point = lambda i: points[:, i + near, :2] * [16 / 9, -1]
         face = np.sign((point(31) - point(29))[:, 0].mean())
         if len(points) >= 12 and np.isfinite(points).all():
-            yield dict(joints={name: point(i) * [face, 1] for name, i in dict(shoulder=11, hip=23, knee=25, ankle=27, heel=29, toe=31).items()},
+            yield dict(joints={name: point(i) * [face, 1] for name, i in dict(ear=7, shoulder=11, hip=23, knee=25, ankle=27, heel=29, toe=31).items()},
                        kind=rep.label, person="cam" + rep.person, source="camera")
 
 
@@ -73,7 +74,8 @@ def prepare():
     raw = [r for r in raw if r["kind"] in KINDS]
     reps, kind = [make_squat(r["joints"]) for r in raw], np.array([KINDS[r["kind"]] for r in raw])
     wrong = (kind != "correct").astype(int)
-    return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, kind=kind, people=np.array([r["person"] for r in raw]),
+    return dict(reps=reps, parts=[split(r) for r in reps], wrong=wrong, kind=kind, rest=resting(reps), joints=[r["joints"] for r in raw], session=np.array([r.get("session", r["person"]) for r in raw]),
+                people=np.array([r["person"] for r in raw]),
                 source=np.array([r["source"] for r in raw]), own=own_reps(wrong, np.array([r.get("session", r["person"]) for r in raw])))
 
 
@@ -94,7 +96,8 @@ def export():
     data = prepare()
     model, tidy = CauseModel().fit(data, np.arange(len(data["wrong"]))), lambda a: np.round(np.asarray(a, float), 6).tolist()
     settings = dict(main="knee", other=OTHER, usual=tidy(model.usual), classes=[KEYS.get(c) for c in model.line.classes_], weights=tidy(model.line.coef_ / model.scale),
-                    bias=tidy(model.line.intercept_), silent=[KEYS[c] for c in sorted(SILENT)], limit=SURE, samples=FIRST)
+                    bias=tidy(model.line.intercept_), silent=[KEYS[c] for c in sorted(SILENT)], limit=SURE, samples=FIRST,
+                    template=Template(stand=True).fit(data, np.arange(len(data["wrong"]))).settings() | average_poses(data, "leg", "camera"))
     OUT.write_text("// Собирает ml/cause_squat.py, руками не меняем. Обучено на squat6err и приседаниях с камеры (CC BY 4.0) и на REHAB26 (CC BY-NC 4.0).\n"
                    f"export const CAUSE_SQUAT = {json.dumps(settings, ensure_ascii=False)};\n", encoding="utf-8")
     print(f"Готово: {OUT.name}, повторов {len(data['wrong'])}")

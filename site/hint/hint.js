@@ -1,4 +1,4 @@
-// Проба точной подсказки: «Рука назад» в «Рогатке» и «Приседание» в «Ночи в музее». Занятие ведёт тот же код, что и в приложении (workout.js). Своё здесь одно:
+// Проба точной подсказки: «Рука назад» в «Рогатке» и «Приседание» в «Ночи в музее». Эталон движения уже внутри, личный образец его подстраивает. Занятие ведёт тот же код, что и в приложении (workout.js). Своё здесь одно:
 // после повтора видно личный образец и попытку, а рядом одна подсказка. Если модель не уверена, причину она не называет.
 // Дневник не трогаем: играет временный человек, и ничего не сохраняется.
 import { $, button, choice, el, go, heading, show } from "../js/dom.js";
@@ -17,12 +17,12 @@ const REPS = 9, SHOWN = 5;                                                // п�
 const TRIES = {
   arm_back: {
     game: "Рогатка", cover: "slingshot", hold: 2, owns: Object.keys(EXERCISES.arm_back.errors),
-    steps: ["Встань боком, рабочая рука ближе к камере. Первый повтор пробный.", "Три повтора сделай как обычно. Это твой образец.", "Дальше меняй по одному: согни локоть, наклонись, поверни корпус или подними плечо. Делай легко и без боли."],
+    steps: ["Встань боком, рабочая рука ближе к камере. Первый повтор пробный.", "Эталон упражнения уже внутри. Три повтора подстроят его под тебя, а повтор с явной ошибкой в образец не попадёт.", "Дальше меняй по одному: согни локоть, наклонись, поверни корпус или подними плечо. Делай легко и без боли."],
     small: "Это проба. Модель училась на пяти людях и может ошибаться. Руку, которая ушла вбок, она сбоку почти не видит и о ней не говорит.",
   },
   squat: {
     game: "Ночь в музее", cover: "museum", hold: 1, owns: ["lean_forward", "heels_up", "knee_forward"],      // too_deep остаётся: он бережёт колено
-    steps: ["Встань боком к камере, чтобы было видно всё тело со стопами. Рядом поставь стул, чтобы держаться. Первый повтор пробный.", "Три неглубоких приседания сделай как обычно. Это твой образец.", "Дальше меняй по одному: чуть наклони спину вперёд или чуть оторви пятки. Делай легко и без боли."],
+    steps: ["Встань боком к камере, чтобы было видно всё тело со стопами. Рядом поставь стул, чтобы держаться. Первый повтор пробный.", "Эталон упражнения уже внутри. Три неглубоких приседания подстроят его под тебя, а приседание с явной ошибкой в образец не попадёт.", "Дальше меняй по одному: чуть наклони спину вперёд или чуть оторви пятки. Делай легко и без боли."],
     small: "Это проба. На записях других людей примерно каждая восьмая подсказка была неверной, а с живой камерой её ещё не проверяли. Называет только спину и пятки, про колено не говорит.",
   },
 };
@@ -35,7 +35,7 @@ const compare = new Compare($("compare"));
 let current = "arm_back", judge = null, seen = [];                 // seen: что ответила модель на каждый повтор, список показываем после игры
 
 // ---------- что на этой странице по-другому ----------
-KneeModel.start = (exercise) => (judge = new Judge(exercise));            // вместо обычной модели
+KneeModel.start = (exercise) => { judge = new Judge(exercise); judge.stand = () => Workout.active.coach.rest; return judge; };      // вместо обычной модели
 for (const [id, { owns }] of Object.entries(TRIES)) for (const error of owns.map((key) => EXERCISES[id].errors[key])) if (error.test) { const { test } = error; error.test = (...angles) => !judge.full && test(...angles); }      // пороги берегут только образец, дальше говорит модель
 BODIES.armSide.sure = [...BODIES.armSide.sure, "wrist"];                  // без кисти сравнивать нечего
 const { dim, edge } = PROBLEMS, noHand = ["Не вижу кисть", "Поправь камеру или встань так, чтобы рука была в кадре. Выстрелы сохранены"];
@@ -54,18 +54,20 @@ const withHint = (Game) => class extends Game {
   hint(answer) {
     const [text, note, tone] = words(answer);
     seen.push(text); this.shownAt = performance.now();
+    $("compare").querySelector(".own").textContent = answer.early ? "эталон" : "твой образец";
     if (answer.kind === "sample") compare.hide(); else compare.show(answer, -Workout.active.coach.face);      // камеру показываем как зеркало, фигуру тоже
     Workout.active.cue = { text, note, tone, until: performance.now() + SHOWN * 1000 };
-    setTimeout(() => { if (Workout.active) Sound.say(answer.kind === "cause" ? `${text}. ${note}` : text, true); }, 700);      // сначала голос называет номер повтора
+    setTimeout(() => { if (Workout.active) Sound.say(answer.kind === "cause" ? `${text}. ${HINTS[answer.cause][1]}` : text, true); }, 700);      // сначала голос называет номер повтора
   }
 };
 for (const id of Object.keys(TRIES)) GAMES[id] = withHint(GAMES[id]);
 
-function words({ kind, cause, count, need }) {
+function words({ kind, cause, early, own, count, need }) {
+  if (kind === "cause" && early) return [HINTS[cause][0], `${HINTS[cause][1]}. Этот повтор в образец не беру`, "warn"];
   if (kind === "cause") return [...HINTS[cause], "warn"];
   if (kind === "same") return ["Отличий не вижу", "Продолжай так же", "good"];
   if (kind === "unsure") return ["Движение отличается", "Посмотри, где линии разошлись", ""];
-  return count < need ? [`Образец: ${count} из ${need}`, "Двигайся, как обычно", "good"] : ["Образец готов", "Теперь сравниваю с ним каждый повтор", "good"];
+  return count < need ? [`Образец: ${count} из ${need}`, own ? "Ты двигаешься иначе, чем эталон, беру как есть" : "Явной ошибки не вижу, продолжай", "good"] : ["Образец готов", "Теперь сравниваю с ним каждый повтор", "good"];
 }
 
 // ---------- страница ----------
