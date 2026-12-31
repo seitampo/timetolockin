@@ -46,6 +46,7 @@ test("не уверена или рука ушла вбок: причину не
   judge.own = [rep];
   const answer = (c, bias) => { judge.model = { ...CAUSE, bias: CAUSE.classes.map((k) => (k === c ? bias : 0)) }; const path = [Object.fromEntries(["shoulder", "elbow", "wrist", "hip", "other_shoulder", "other_hip", "ear", "nose"].map((n) => [n, { x: 0, y: 0 }]))]; judge.own = [{ ...rep, path }]; return judge.compare({ ...rep, path }).kind; };
   assert.equal(answer("turn", 9), "cause"); assert.equal(answer("turn", 0.5), "unsure"); assert.equal(answer("reach", 9), "unsure"); assert.equal(answer(null, 9), "same");
+  assert.equal(answer(null, 0.5), "same");
 });
 test("приседание: наклон и пятки называет, такой же повтор не ругает", () => {
   const { answers, coach } = play([{}, {}, {}, {}, { lean: 30 }, {}, { heel: 0.03 }], "right", "squat");

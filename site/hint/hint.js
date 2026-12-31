@@ -62,10 +62,10 @@ const withHint = (Game) => class extends Game {
 };
 for (const id of Object.keys(TRIES)) GAMES[id] = withHint(GAMES[id]);
 
-function words({ kind, cause, early, own, count, need }) {
+function words({ kind, cause, early, sure, own, count, need }) {
   if (kind === "cause" && early) return [HINTS[cause][0], `${HINTS[cause][1]}. Этот повтор в образец не беру`, "warn"];
   if (kind === "cause") return [...HINTS[cause], "warn"];
-  if (kind === "same") return ["Отличий не вижу", "Продолжай так же", "good"];
+  if (kind === "same") return [sure ? "Отличий не вижу" : "Явной ошибки не вижу", "Продолжай так же", "good"];
   if (kind === "unsure") return ["Движение отличается", "Посмотри, где линии разошлись", ""];
   return count < need ? [`Образец: ${count} из ${need}`, own ? "Ты двигаешься иначе, чем эталон, беру как есть" : "Явной ошибки не вижу, продолжай", "good"] : ["Образец готов", "Теперь сравниваю с ним каждый повтор", "good"];
 }
