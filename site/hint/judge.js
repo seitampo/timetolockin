@@ -4,7 +4,7 @@
 //   { kind: "sample", count, need, own }              повтор пошёл в образец. own: эталон спорил три раза подряд, берём движение человека как есть
 //   { kind: "cause", early: true, cause, ... }        образца ещё нет, ошибку назвал эталон, own это его поза
 //   { kind: "same" | "cause" | "unsure", cause, own, now, at }
-//     same    похоже на образец
+//     same    похоже на образец. sure: false значит, что ошибки не видно, но уверенности нет (только у «Руки назад», см. calm в модели)
 //     cause   модель называет ошибку: cause это ключ из errors в exercises.js
 //     unsure  движение другое, но причину модель назвать не берётся
 //     own, now  позы образца и попытки на одних и тех же долях движения, at: где смотреть
@@ -73,14 +73,14 @@ export class Judge {
     const extra = numbers.map((n, i) => n - average(this.own.map((o) => o.numbers[i])));
     const { best, cause, chance } = this.guess(extra, this.model), sure = chance >= limit;
     const own = path.map((pose, k) => Object.fromEntries(joints.map((name) => [name, ["x", "y"].map((axis) => average(this.own.map((o) => o.path[k][name][axis])))]).map(([name, [x, y]]) => [name, { x, y }])));
-    const kind = !sure || silent.includes(cause) ? "unsure" : cause ? "cause" : "same";
+    const kind = !cause && (sure || this.model.calm) ? "same" : !sure || silent.includes(cause) ? "unsure" : "cause";
     let at = PLACES.bottom;
     if (kind === "cause") at = this.place(extra, weights[best]);
     else if (kind === "unsure") {
       const apart = path.map((pose, k) => average(joints.map((name) => Math.hypot(pose[name].x - own[k][name].x, pose[name].y - own[k][name].y))));
       at = apart.indexOf(Math.max(...apart));
     }
-    return { kind, cause: kind === "cause" ? cause : null, chance, own, now: path, at };
+    return { kind, sure, cause: kind === "cause" ? cause : null, chance, own, now: path, at };
   }
 
   // Человек пропадал из кадра или камеру сдвинули: старый образец уже не подходит. Если он был готов, хватит одного нового повтора

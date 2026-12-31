@@ -87,7 +87,8 @@ def settings(model):
     tidy = lambda a: np.round(np.asarray(a, float), 6).tolist()
     # classes: ошибки, как они названы в приложении, null это «повтор верный». silent: о чём модель догадывается, но не говорит
     return dict(main=EXERCISES[EXERCISE]["main"], other=EXERCISES[EXERCISE]["other"], usual=tidy(model.usual), classes=[KEYS.get(c) for c in model.line.classes_],
-                weights=tidy(model.line.coef_ / model.scale), bias=tidy(model.line.intercept_), silent=[KEYS[c] for c in sorted(SILENT)], limit=SURE, samples=FIRST)
+                weights=tidy(model.line.coef_ / model.scale), bias=tidy(model.line.intercept_), silent=[KEYS[c] for c in sorted(SILENT)], limit=SURE, samples=FIRST,
+                calm=True)      # «верно» вероятнее всего, но уверенности нет: ошибки не видно, и пугать «движение отличается» не надо
 
 
 def export():
