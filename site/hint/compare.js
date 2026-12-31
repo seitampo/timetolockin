@@ -1,9 +1,9 @@
 // Рисует две фигуры друг на друге: личный образец и только что сделанный повтор. Обе проходят одинаковые доли движения
 // и замирают там, где разница важнее всего. Позы готовит judge.js.
 const PARTS = {                                                             // какие линии выделить, если модель назвала причину
-  lean_forward: [["chest", "pelvis"]], turn: [["shoulder", "other_shoulder"]], shrug: [["shoulder", "ear"]], elbow_bend: [["shoulder", "elbow"], ["elbow", "wrist"]],
+  lean_forward: [["chest", "pelvis"]], turn: [["shoulder", "other_shoulder"]], shrug: [["shoulder", "ear"]], elbow_bend: [["shoulder", "elbow"], ["elbow", "wrist"]], heels_up: [["heel", "toe"]],
 };
-const LINES = [["chest", "pelvis"], ["hip", "other_hip"], ["shoulder", "other_shoulder"], ["shoulder", "elbow"], ["elbow", "wrist"]];
+const LINES = [["chest", "pelvis"], ["hip", "other_hip"], ["shoulder", "other_shoulder"], ["shoulder", "elbow"], ["elbow", "wrist"]], LEG_LINES = [["chest", "pelvis"], ["hip", "knee"], ["knee", "ankle"], ["ankle", "heel"], ["heel", "toe"], ["ankle", "toe"]];
 const OWN = "#a9a5e6", NOW = "#c8f31d", WRONG = "#ff6a3d", GO = 1.1, STAY = 2.2;      // секунды: движение до нужного места и пауза на нём
 const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -23,11 +23,11 @@ export class Compare {
   }
 
   body(ctx, p, color, width, wrong = []) {
-    const size = this.canvas.width, scale = size * 0.4, at = ({ x, y }) => [size / 2 + x * scale * this.mirror, size * 0.84 - y * scale];
-    const points = { ...p, chest: middle(p.shoulder, p.other_shoulder), pelvis: middle(p.hip, p.other_hip) };
+    const leg = Boolean(p.ankle), size = this.canvas.width, scale = size * (leg ? 0.27 : 0.4), at = ({ x, y }) => [size / 2 + x * scale * this.mirror, size * (leg ? 0.93 : 0.84) - y * scale];      // в приседании видно всё тело, поэтому мельче
+    const points = { ...p, chest: leg ? p.shoulder : middle(p.shoulder, p.other_shoulder), pelvis: leg ? p.hip : middle(p.hip, p.other_hip) };
     const line = ([a, b], stroke, w) => { ctx.strokeStyle = stroke; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...at(points[a])); ctx.lineTo(...at(points[b])); ctx.stroke(); };
-    for (const pair of LINES) line(pair, color, width);
-    ctx.lineWidth = width * 0.8; ctx.beginPath(); ctx.arc(...at(middle(p.ear, p.nose)), scale * 0.19, 0, 7); ctx.stroke();
+    for (const pair of leg ? LEG_LINES : LINES) line(pair, color, width);
+    ctx.lineWidth = width * 0.8; ctx.beginPath(); ctx.arc(...at(leg ? p.ear : middle(p.ear, p.nose)), scale * 0.19, 0, 7); ctx.stroke();
     for (const pair of wrong) line(pair, WRONG, width * 1.7);
   }
 }

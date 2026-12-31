@@ -6,19 +6,26 @@ import { EXERCISES } from "../site/js/exercises.js";
 import { Coach } from "../site/js/coach.js";
 import { mannequinPoints } from "../site/js/mannequin.js";
 import { CAUSE } from "../site/hint/cause-model.js";
-import { Judge } from "../site/hint/judge.js";
+import { CAUSE_SQUAT } from "../site/hint/cause-model-squat.js";
+import { KneeModel } from "../site/js/knee-model.js";
+import { Judge, describeLeg } from "../site/hint/judge.js";
 
-const { errors } = EXERCISES.arm_back;
 // Пороги тренера выключены: проверяем только модель. slips: ошибка в каждом повторе после пробного, null это пропажа из кадра
-function play(slips, side = "right") {
-  const judge = new Judge(), quiet = Object.fromEntries(Object.entries(errors).map(([key, { test, ...error }]) => [key, error]));
-  const coach = new Coach({ ...EXERCISES.arm_back, errors: quiet }, { reps: 99, hold: 0.5, leg: side }, CONFIG, { start: () => judge }), answers = [];
+function play(slips, side = "right", id = "arm_back") {
+  const judge = new Judge(id), quiet = Object.fromEntries(Object.entries(EXERCISES[id].errors).map(([key, { test, ...error }]) => [key, error]));
+  const coach = new Coach({ ...EXERCISES[id], errors: quiet }, { reps: 99, hold: 0.5, leg: side }, CONFIG, { start: () => judge }), answers = [];
   let frame = 0, p = 0;
-  const go = (seconds, target, slip) => { const from = p, count = Math.round(seconds * 25); for (let i = 1; i <= count; i += 1) { p = from + (target - from) * i / count; frame += 1; for (const e of coach.update(frame / 25, slip === null ? null : mannequinPoints("arm_back", p, side, slip), 640, 480)) if (e.type === "rep") answers.push(judge.last); } };
+  const go = (seconds, target, slip) => { const from = p, count = Math.round(seconds * 25); for (let i = 1; i <= count; i += 1) { p = from + (target - from) * i / count; frame += 1; for (const e of coach.update(frame / 25, slip === null ? null : pose(id, p, side, slip), 640, 480)) if (e.type === "rep") answers.push(judge.last); } };
   const rep = (slip) => { go(1, 1, slip); go(0.8, 1, slip); go(1, 0, slip); go(0.6, 0, {}); };
   go(2, 0, {}); rep({});
   for (const slip of slips) { if (slip === null) { go(1, 0, null); go(2, 0, {}); } else rep(slip); }
   return { answers, coach, judge };
+}
+// heel: на сколько долей роста поднята пятка в глубине приседания
+function pose(id, p, side, { heel = 0, ...slip }) {
+  const points = mannequinPoints(id, p, side, slip);
+  if (heel) for (const i of [29, 30]) points[i] = { ...points[i], y: points[i].y - heel * p };
+  return points;
 }
 const kinds = (answers) => answers.map((a) => a.cause ?? a.kind);
 
@@ -34,8 +41,20 @@ test("пропал из кадра: повторы на месте, образе
   assert.equal(answers[3].need, 1); assert.equal(coach.reps.length, 5);
 });
 test("не уверена или рука ушла вбок: причину не называет", () => {
-  const judge = new Judge({ ...CAUSE, limit: 0.5 }), rep = { numbers: CAUSE.usual.flatMap(() => [0, 0, 0]), path: [] };
+  const judge = new Judge("arm_back", { ...CAUSE, limit: 0.5 }), rep = { numbers: CAUSE.usual.flatMap(() => [0, 0, 0]), path: [] };
   judge.own = [rep];
   const answer = (c, bias) => { judge.model = { ...CAUSE, bias: CAUSE.classes.map((k) => (k === c ? bias : 0)) }; const path = [Object.fromEntries(["shoulder", "elbow", "wrist", "hip", "other_shoulder", "other_hip", "ear", "nose"].map((n) => [n, { x: 0, y: 0 }]))]; judge.own = [{ ...rep, path }]; return judge.compare({ ...rep, path }).kind; };
   assert.equal(answer("turn", 9), "cause"); assert.equal(answer("turn", 0.5), "unsure"); assert.equal(answer("reach", 9), "unsure"); assert.equal(answer(null, 9), "same");
+});
+test("приседание: наклон и пятки называет, такой же повтор не ругает", () => {
+  const { answers, coach } = play([{}, {}, {}, {}, { lean: 30 }, {}, { heel: 0.03 }], "right", "squat");
+  assert.deepEqual(kinds(answers), ["sample", "sample", "sample", "same", "lean_forward", "same", "heels_up"]);
+  assert.equal(coach.failedCount, 0);
+  const { own, now, at } = answers.at(-1); assert.ok(now[at].heel.y > own[at].heel.y);      // на рисунке пятка этого повтора выше
+});
+test("приседание: про колено и про то, чего сбоку не видно, молчит", () => assert.deepEqual([...CAUSE_SQUAT.silent].sort(), ["knee_forward", "other"]));
+test("приседание: числа те же, что у модели сайта", () => {
+  const points = Array.from({ length: 40 }, (_, i) => Math.sin(i / 39 * Math.PI)).map((p) => { const at = mannequinPoints("squat", p * 0.7, "right", { lean: 8 * p }), j = {}; for (const [name, k] of Object.entries({ shoulder: 12, hip: 24, knee: 26, ankle: 28, heel: 30, toe: 32 })) j[name] = { x: at[k].x * 640, y: at[k].y * 480 }; return j; });
+  const face = Math.sign(points[0].toe.x - points[0].heel.x), site = KneeModel.settings.exercises.squat, both = [describeLeg(points, face, 5, site), KneeModel.describe(points, face, 5, site)];
+  both[0].forEach((n, i) => assert.ok(Math.abs(n - both[1][i]) < 1e-9));
 });

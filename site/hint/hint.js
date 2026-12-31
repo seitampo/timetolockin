@@ -1,4 +1,4 @@
-// Проба точной подсказки в «Рогатке». Занятие ведёт тот же код, что и в приложении (workout.js). Своё здесь одно:
+// Проба точной подсказки: «Рука назад» в «Рогатке» и «Приседание» в «Ночи в музее». Занятие ведёт тот же код, что и в приложении (workout.js). Своё здесь одно:
 // после повтора видно личный образец и попытку, а рядом одна подсказка. Если модель не уверена, причину она не называет.
 // Дневник не трогаем: играет временный человек, и ничего не сохраняется.
 import { $, button, choice, el, go, heading, show } from "../js/dom.js";
@@ -10,29 +10,43 @@ import { PROBLEMS } from "../js/problems.js";
 import { Store } from "../js/storage.js";
 import { Sound } from "../js/voice.js";
 import { Practice, Workout, finishWorkout, startWorkout, toggleMute, workoutFrame } from "../js/workout.js";
-import { SlingshotGame } from "../new/slingshot.js";
 import { Compare } from "./compare.js";
 import { Judge } from "./judge.js";
 
-const REPS = 9, HOLD = 2, SHOWN = 5;                                      // повторов вместе с образцом, секунд удержания, секунд на экране
+const REPS = 9, SHOWN = 5;                                                // повторов вместе с образцом, секунд на экране
+const TRIES = {
+  arm_back: {
+    game: "Рогатка", cover: "slingshot", hold: 2, owns: Object.keys(EXERCISES.arm_back.errors),
+    steps: ["Встань боком, рабочая рука ближе к камере. Первый повтор пробный.", "Три повтора сделай как обычно. Это твой образец.", "Дальше меняй по одному: согни локоть, наклонись, поверни корпус или подними плечо. Делай легко и без боли."],
+    small: "Это проба. Модель училась на пяти людях и может ошибаться. Руку, которая ушла вбок, она сбоку почти не видит и о ней не говорит.",
+  },
+  squat: {
+    game: "Ночь в музее", cover: "museum", hold: 1, owns: ["lean_forward", "heels_up", "knee_forward"],      // too_deep остаётся: он бережёт колено
+    steps: ["Встань боком к камере, чтобы было видно всё тело со стопами. Рядом поставь стул, чтобы держаться. Первый повтор пробный.", "Три неглубоких приседания сделай как обычно. Это твой образец.", "Дальше меняй по одному: чуть наклони спину вперёд или чуть оторви пятки. Делай легко и без боли."],
+    small: "Это проба. На записях других людей примерно каждая восьмая подсказка была неверной, а с живой камерой её ещё не проверяли. Называет только спину и пятки, про колено не говорит.",
+  },
+};
 const HINTS = {
   lean_forward: ["Корпус наклонился вперёд", "Держи спину прямо"], turn: ["Корпус повернулся", "Держи плечи ровно"],
+  heels_up: ["Пятки оторвались от пола", "Держи пятки на полу"],
   elbow_bend: ["Локоть согнулся", "Веди прямую руку"], shrug: ["Плечо поднялось к уху", "Опусти плечо"],
 };
-const compare = new Compare($("compare")), exercise = EXERCISES.arm_back;
-let judge = null, seen = [];                                              // seen: что ответила модель на каждый повтор, список показываем после игры
+const compare = new Compare($("compare"));
+let current = "arm_back", judge = null, seen = [];                 // seen: что ответила модель на каждый повтор, список показываем после игры
 
 // ---------- что на этой странице по-другому ----------
-KneeModel.start = () => (judge = new Judge());                            // вместо обычной модели плеча
-for (const error of Object.values(exercise.errors)) if (error.test) { const { test } = error; error.test = (...angles) => !judge.full && test(...angles); }      // пороги берегут только образец, дальше говорит модель
+KneeModel.start = (exercise) => (judge = new Judge(exercise));            // вместо обычной модели
+for (const [id, { owns }] of Object.entries(TRIES)) for (const error of owns.map((key) => EXERCISES[id].errors[key])) if (error.test) { const { test } = error; error.test = (...angles) => !judge.full && test(...angles); }      // пороги берегут только образец, дальше говорит модель
 BODIES.armSide.sure = [...BODIES.armSide.sure, "wrist"];                  // без кисти сравнивать нечего
 const { dim, edge } = PROBLEMS, noHand = ["Не вижу кисть", "Поправь камеру или встань так, чтобы рука была в кадре. Выстрелы сохранены"];
-const handLost = () => { const { wrist, shoulder, hip } = Workout.active?.coach?.joints ?? {}; return wrist && wrist.visibility < 0.5 && Math.min(shoulder.visibility, hip.visibility) >= 0.5; };
+const handLost = () => { if (current !== "arm_back") return false; const { wrist, shoulder, hip } = Workout.active?.coach?.joints ?? {}; return wrist && wrist.visibility < 0.5 && Math.min(shoulder.visibility, hip.visibility) >= 0.5; };
 Object.defineProperty(PROBLEMS, "dim", { get: () => (handLost() ? noHand : dim) });
 Object.defineProperty(PROBLEMS, "edge", { get: () => (handLost() ? noHand : edge) });
 
-class HintGame extends SlingshotGame {
-  onEvent({ type }) {
+const withHint = (Game) => class extends Game {
+  onEvent(event) {
+    super.onEvent(event);
+    const { type } = event;
     if (type === "up" && performance.now() - this.shownAt > 1500) { compare.hide(); Workout.active.cue = null; }
     if (type === "problem" || type === "done") compare.hide();
     if (type === "rep") this.hint(judge.last);
@@ -44,8 +58,8 @@ class HintGame extends SlingshotGame {
     Workout.active.cue = { text, note, tone, until: performance.now() + SHOWN * 1000 };
     setTimeout(() => { if (Workout.active) Sound.say(answer.kind === "cause" ? `${text}. ${note}` : text, true); }, 700);      // сначала голос называет номер повтора
   }
-}
-GAMES.arm_back = HintGame;
+};
+for (const id of Object.keys(TRIES)) GAMES[id] = withHint(GAMES[id]);
 
 function words({ kind, cause, count, need }) {
   if (kind === "cause") return [...HINTS[cause], "warn"];
@@ -59,21 +73,23 @@ function words({ kind, cause, count, need }) {
 Store.load(); const owner = Store.player;
 Store.save = () => {}; Store.data = { players: [], current: null, muted: Store.data.muted, phone: false };
 Store.addPlayer("Проба", "right"); Store.player.sessions = owner?.sessions ?? []; Store.player.arm = "right";
-Object.assign(Store.player.plan.arm_back, { on: true, reps: REPS, hold: HOLD });
+for (const [id, { hold }] of Object.entries(TRIES)) Object.assign(Store.player.plan[id], { on: true, reps: REPS, hold });
 
-function start(practice) { seen = []; compare.hide(); $("gameName").textContent = "Рогатка"; return startWorkout({ practice, view: "game", pain: null, only: "arm_back" }); }
+function start(practice) { seen = []; compare.hide(); $("gameName").textContent = TRIES[current].game; return startWorkout({ practice, view: "game", pain: null, only: current }); }
 
 function menu() {
   compare.hide();
+  const { cover, steps, small } = TRIES[current];
   show("page", null, el("div", { class: "sheet" }, el("header", {}, heading("Проба точной подсказки")), el("div", { class: "about" },
-    el("img", { src: "../new/img/cover-slingshot.webp", alt: "" }),
+    el("img", { src: `../new/img/cover-${cover}.webp`, alt: "" }),
     el("div", {},
-      el("ol", {}, el("li", {}, "Встань боком, рабочая рука ближе к камере. Первый повтор пробный."), el("li", {}, "Три повтора сделай как обычно. Это твой образец."), el("li", {}, "Дальше меняй по одному: согни локоть, наклонись, поверни корпус или подними плечо. Делай легко и без боли.")),
-      choice("Какая рука", [["right", "Правая рука"], ["left", "Левая рука"]], Store.player.arm, (arm) => { Store.player.arm = arm; }),
+      choice("Упражнение", Object.keys(TRIES).map((id) => [id, EXERCISES[id].name]), current, (id) => { current = id; seen = []; menu(); document.querySelector('.choice [aria-pressed="true"]').focus(); GAMES[id].fetch(); }),
+      el("ol", {}, steps.map((text) => el("li", {}, text))),
+      current === "arm_back" ? choice("Какая рука", [["right", "Правая рука"], ["left", "Левая рука"]], Store.player.arm, (arm) => { Store.player.arm = arm; }) : null,
       choice("Чем снимать", [[false, "Камера этого устройства"], [true, "Телефон снимает, игра здесь"]], Store.data.phone, (on) => { Store.data.phone = on; }),
       el("div", { class: "row" }, button("Играть", () => start(false), "primary"), button("Без камеры", () => start(true)))),
     seen.length ? el("div", {}, el("h2", {}, "Что ответила модель"), el("ol", {}, seen.map((text) => el("li", {}, text)))) : null),
-  el("p", { class: "small" }, "Это проба. Модель училась на пяти людях и может ошибаться. Руку, которая ушла вбок, она сбоку почти не видит и о ней не говорит. Видео никуда не отправляется, в дневник ничего не записывается. Если больно, остановись.")));
+  el("p", { class: "small" }, `${small} Видео никуда не отправляется, в дневник ничего не записывается. Если больно, остановись.`)));
 }
 Object.assign(go, { home: menu, workout: startWorkout });
 
@@ -99,5 +115,5 @@ addEventListener("mouseup", () => { Practice.pressed = false; });
 addEventListener("blur", () => { Practice.pressed = Practice.mistake = false; });
 
 menu();
-SlingshotGame.fetch();                                                    // качаем заранее, чтобы игра началась сразу
+GAMES[current].fetch();                                                    // качаем заранее, чтобы игра началась сразу
 requestAnimationFrame(frame);
