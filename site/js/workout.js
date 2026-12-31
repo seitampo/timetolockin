@@ -177,7 +177,7 @@ function fitHint() {
   if (key === fitted) return;
   fitted = key; hint.style.fontSize = "";
   if (look !== "show" || part !== "work") return;
-  const below = $(innerWidth <= 700 ? "move" : "score").getBoundingClientRect().top - 20, words = hint.parentNode;
+  const below = ((innerWidth <= 700 && $("move")) || $("score")).getBoundingClientRect().top - 20, words = hint.parentNode;
   for (let size = parseFloat(getComputedStyle(hint).fontSize); size > 18 && words.getBoundingClientRect().bottom > below; size -= 2) hint.style.fontSize = `${size - 2}px`;
 }
 export function drawChecks(checks) {
